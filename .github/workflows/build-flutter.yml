@@ -467,6 +467,37 @@ jobs:
           echo "✅ Sanitasi PNG resource: $FIXED diperbaiki, $BAD tidak terbaca"
           exit 0
 
+      - name: Repair missing manifest icon resources
+        run: |
+          set +e
+          echo "[bot-workflow] rev=mipmap-fix-1"
+          DIR="${{ steps.detect.outputs.dir }}"
+          # 1x1 PNG valid sebagai pengganti (cukup agar AAPT lolos; ikon asli tidak pernah ditimpa)
+          PNG_B64='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='
+          if command -v magick >/dev/null 2>&1; then IM="magick"; elif command -v convert >/dev/null 2>&1; then IM="convert"; else IM=""; fi
+          MADE=0
+          while IFS= read -r MF; do
+            RES="$(dirname "$MF")/res"
+            mkdir -p "$RES/mipmap-mdpi"
+            for ref in $(grep -oE '@(mipmap|drawable)/[A-Za-z0-9_.]+' "$MF" | sort -u); do
+              kind="${ref#@}"; kind="${kind%%/*}"; name="${ref##*/}"
+              found=0
+              for f in "$RES"/${kind}*/"$name".* ; do [ -f "$f" ] && { found=1; break; }; done
+              if [ "$found" -eq 0 ]; then
+                out="$RES/mipmap-mdpi/$name.png"
+                [ "$kind" = "drawable" ] && { mkdir -p "$RES/drawable"; out="$RES/drawable/$name.png"; }
+                # Pakai ikon launcher yang sudah ada kalau ada, kalau tidak pakai PNG polos
+                src=""
+                for c in "$RES"/mipmap-*/ic_launcher.png; do [ -s "$c" ] && { src="$c"; break; }; done
+                if [ -n "$src" ]; then cp -f "$src" "$out"; else printf '%s' "$PNG_B64" | base64 -d > "$out"; fi
+                echo "🩹 Resource hilang dibuat: $ref -> ${out#$DIR/}"
+                MADE=$((MADE+1))
+              fi
+            done
+          done < <(find "$DIR" -type f -name AndroidManifest.xml -path '*/src/main/*' -not -path '*/build/*' 2>/dev/null)
+          echo "✅ Repair resource manifest: $MADE dibuat"
+          exit 0
+
       - name: Clean stale artifacts from ZIP (build dari nol)
         run: |
           set +e
