@@ -57,7 +57,7 @@ jobs:
           echo '${{ github.event.inputs.payload }}' > payload.json
           cat payload.json
 
-          # [bot-workflow] rev=2026-11-10.1 (autofix Gradle: minSdk dinaikkan otomatis sesuai pesan manifest merger, ndkVersion dinaikkan/dipasang saat build gagal karena NDK; sebelumnya 2026-11-09.1: resep build: build sukses menulis recipe.json (versi Flutter yang dipakai) dan mengunggahnya sebagai artifact recipe-jobId untuk dicatat bot; sebelumnya 2026-11-07.4: pub get: kandidat terakhir mengganti package git yang konflik ke versi pub.dev; sebelumnya 2026-11-07.3: pub get: langkah C dependency_overrides 3 kandidat (git/host/any) dipilih lewat tes compile cepat, untuk konflik package git seperti better_player; sebelumnya 2026-11-07.2: dependency_overrides any; sebelumnya 2026-11-07.1: jenis jalur wajib eksplisit, tidak ada tebakan; sebelumnya 2026-11-04.4: build cepat: Flutter 1 keputusan tanpa uji satu-satu, build ZIP pakai jalur cepat 2 ABI + Gradle paralel; sebelumnya 2026-11-04.3: KHUSUS APK BIASA: cabang Gradle native/Genetic dihapus total dari workflow ini, Genetic hanya di build-android.yml; alur dispatch/payload/unduh ZIP/artifact apk-jobId mengikuti AMBIL_ALURGH; sebelumnya 2026-11-04.2 jalur dipisah via payload.projectType; 2026-11-04.1 alur Flutter mode ZIP disamakan dengan worker VPS; 2026-11-01.2 samain alur AMBIL_ALURGH: payload url+tag, cek ZIP kosong, run-name=jobId; 2026-10-27.2 tambah Free disk space)
+          # [bot-workflow] rev=2026-11-10.3 (versi Flutter ikut zaman project: tanggal terbit package di pubspec.lock dipakai sebelum tanggal file ZIP; sebelumnya 2026-11-10.2: autofix compile: setelah pub get dites compile cepat, package penyebab error dicari dari log lalu dicoba versi lain dari pub.dev sampai cocok; sebelumnya 2026-11-10.1: autofix Gradle: minSdk dinaikkan otomatis sesuai pesan manifest merger, ndkVersion dinaikkan/dipasang saat build gagal karena NDK; sebelumnya 2026-11-09.1: resep build: build sukses menulis recipe.json (versi Flutter yang dipakai) dan mengunggahnya sebagai artifact recipe-jobId untuk dicatat bot; sebelumnya 2026-11-07.4: pub get: kandidat terakhir mengganti package git yang konflik ke versi pub.dev; sebelumnya 2026-11-07.3: pub get: langkah C dependency_overrides 3 kandidat (git/host/any) dipilih lewat tes compile cepat, untuk konflik package git seperti better_player; sebelumnya 2026-11-07.2: dependency_overrides any; sebelumnya 2026-11-07.1: jenis jalur wajib eksplisit, tidak ada tebakan; sebelumnya 2026-11-04.4: build cepat: Flutter 1 keputusan tanpa uji satu-satu, build ZIP pakai jalur cepat 2 ABI + Gradle paralel; sebelumnya 2026-11-04.3: KHUSUS APK BIASA: cabang Gradle native/Genetic dihapus total dari workflow ini, Genetic hanya di build-android.yml; alur dispatch/payload/unduh ZIP/artifact apk-jobId mengikuti AMBIL_ALURGH; sebelumnya 2026-11-04.2 jalur dipisah via payload.projectType; 2026-11-04.1 alur Flutter mode ZIP disamakan dengan worker VPS; 2026-11-01.2 samain alur AMBIL_ALURGH: payload url+tag, cek ZIP kosong, run-name=jobId; 2026-10-27.2 tambah Free disk space)
           # Tipe build: payload.buildType dulu (dikirim bot), cadangan input build_type, default release
           BUILD_TYPE=$(jq -r '.buildType // empty' payload.json)
           [ -z "$BUILD_TYPE" ] && BUILD_TYPE="${{ github.event.inputs.build_type }}"
@@ -394,7 +394,33 @@ jobs:
               }
               return null;
             }
-            const pdate = pinned ? null : projectDate();
+            // Tanggal ZAMAN project dari pubspec.lock: tanggal terbit versi package yang terkunci (lebih akurat daripada
+            // tanggal file di ZIP, karena ZIP sering dibuat ulang). Dipakai dulu; kalau tidak ada lock, baru tanggal file.
+            async function lockDate() {
+              let t = ''; try { t = fs.readFileSync(dir + '/pubspec.lock', 'utf8'); } catch (_) { return null; }
+              const pk = []; const lre = /^  ([a-z0-9_]+):\n((?:    .*\n?)*)/gm; let lm;
+              while ((lm = lre.exec(t))) {
+                const b = lm[2];
+                if (!/dependency:\s*"?direct (main|dev)"?/.test(b) || !/source:\s*hosted/.test(b)) continue;
+                const v = (b.match(/^    version:\s*"([^"]+)"/m) || [])[1];
+                if (v) pk.push([lm[1], v]);
+              }
+              if (!pk.length) return null;
+              const timeout = (ms) => new Promise((_, rj) => setTimeout(() => rj(new Error('timeout')), ms));
+              const dates = await Promise.all(pk.slice(0, 15).map(async ([n, v]) => {
+                try {
+                  const j = JSON.parse(await Promise.race([get('https://pub.dev/api/packages/' + n), timeout(15000)]));
+                  const hit = (j.versions || []).find((x) => x.version === v);
+                  return hit && hit.published ? new Date(hit.published) : null;
+                } catch (_) { return null; }
+              }));
+              const ok = dates.filter((d) => d && !isNaN(d));
+              if (!ok.length) return null;
+              const d = new Date(Math.max(...ok.map((x) => x.getTime())));
+              console.log('Zaman project dari pubspec.lock (' + ok.length + ' package, terbit terbaru ' + d.toISOString().slice(0, 10) + ')');
+              return d;
+            }
+            const pdate = pinned ? null : ((await lockDate()) || projectDate());
             if (pdate) {
               try {
                 const rawD = process.env.FLUTTER_RELEASES_FILE ? fs.readFileSync(process.env.FLUTTER_RELEASES_FILE, 'utf8') : await get('https://storage.googleapis.com/flutter_infra_release/releases/releases_linux.json');
@@ -654,7 +680,11 @@ jobs:
             }
             return found;
           }
-          for (const e of errors.filter((x) => CONST_RE.test(x.msg))) {
+          // File yang punya error SINTAKS (kurung/kutip rusak, Expected ';', dll) tidak disentuh: posisi const jadi tidak bisa dipercaya
+          // dan perbaikan di sini bisa merusak kode (mis. `padding: const EdgeInsets` -> `padding: final EdgeInsets`).
+          const SYNTAX_RE = /^(Expected |Can't find |Unexpected token|Variables must be declared|Directives must appear|Unterminated|Not a valid|Too many positional)/;
+          const syntaxFiles = new Set(errors.filter((x) => SYNTAX_RE.test(x.msg)).map((x) => x.file));
+          for (const e of errors.filter((x) => CONST_RE.test(x.msg) && !syntaxFiles.has(x.file))) {
             const text = read(e.file); const off = offsetOf(text, e.line, e.col); if (off < 0) continue;
             if (/must be initialized with a constant/i.test(e.msg)) {
               const ls = text.lastIndexOf('\n', off - 1) + 1; const le = text.indexOf('\n', off); const line = text.slice(ls, le < 0 ? undefined : le);
@@ -670,7 +700,7 @@ jobs:
               // deklarasi: static const x = fungsi(); -> static final
               let s = off; while (s > 0 && !';{}'.includes(text[s - 1])) s--;
               const seg = text.slice(s, off); const cm = seg.match(/\bconst\b/);
-              if (cm) { addEdit(e.file, { start: s + cm.index, end: s + cm.index + 5, text: 'final' }); fixes.push(`${e.file}:${e.line} const -> final pada deklarasi`); }
+              if (cm && /^\s*(?:@\w+\s+)*(?:static\s+)?const\s+(?:[A-Za-z_][\w<>?,\s]*\s+)?[A-Za-z_]\w*\s*=/.test(text.slice(s, text.indexOf('\n', off) < 0 ? undefined : text.indexOf('\n', off)))) { addEdit(e.file, { start: s + cm.index, end: s + cm.index + 5, text: 'final' }); fixes.push(`${e.file}:${e.line} const -> final pada deklarasi`); }
             }
           }
 
@@ -1045,10 +1075,141 @@ jobs:
             return "$RCP"
           }
 
+          # 3b) Penyesuaian versi package lewat COMPILER. pub get bisa lolos tapi kode project / package transitif
+          #     tidak cocok dengan versi yang terpilih (mis. just_audio lama, record_linux lama). Di sini dites compile
+          #     cepat; kalau gagal, package penyebab dicari dari log error, lalu dicoba versi lain dari pub.dev.
+          resolve_compile_errors() {
+            [ -f lib/main.dart ] || return 0
+            echo "🔎 Cek compile cepat (flutter build bundle) untuk mencocokkan versi package dengan kode"
+            if timeout 900 flutter build bundle > bundle_check.log 2>&1; then echo "✅ compile lolos, versi package sudah cocok"; return 0; fi
+            local BASE_ERR BEST_ERR TRIALS=0 MAXTRIALS=10 PKGS P V VERS N
+            BASE_ERR=$(grep -c 'Error:' bundle_check.log || true)
+            BEST_ERR=$BASE_ERR
+            echo "⚠️ compile gagal ($BASE_ERR error)"
+            grep -E 'Error:' bundle_check.log | head -n 8 || true
+            # Salah ketik / struktur kode di file project sendiri bukan masalah versi package: jangan buang waktu mencoba versi lain.
+            if grep -qE "^(\./)?lib/[^ ]+\.dart:[0-9]+:[0-9]+: Error: (Variables must be declared|Expected (';'|a declaration|an identifier|'\}')|Directives must appear|Unexpected token|Can't find '\}'|Unterminated|Not a valid import|Target of URI doesn't exist)" bundle_check.log; then
+              echo "::warning::Error sintaks / import rusak di kode project (bukan versi package). Penyesuaian versi dilewati; perbaiki file yang disebut di error."
+              return 0
+            fi
+            echo "🔧 mencoba cocokkan versi package otomatis"
+            rm -f pubspec.yaml.cc_best pubspec.lock.cc_best
+            cp pubspec.yaml pubspec.yaml.cc0; cp pubspec.lock pubspec.lock.cc0 2>/dev/null || true
+            PKGS=$(node - <<'NODE_CPL'
+          const fs = require('fs'), path = require('path');
+          const log = fs.readFileSync('bundle_check.log', 'utf8');
+          const y = fs.readFileSync('pubspec.yaml', 'utf8');
+          const own = ((y.match(/^name:\s*["']?([A-Za-z0-9_]+)/m) || [])[1]) || '__none__';
+          const score = {};
+          const bump = (n, w) => { if (n && n !== own && n !== 'flutter') score[n] = (score[n] || 0) + w; };
+          let m;
+          const re1 = /\.pub-cache\/hosted\/[^/]+\/([a-z0-9_]+)-\d[^/]*\//g;
+          while ((m = re1.exec(log))) bump(m[1], 100);
+          const names = new Set();
+          for (const line of log.split('\n')) {
+            if (!/(^|[\s\/])lib\/[^\s:]+\.dart:\d+:\d+: Error:/.test(line)) continue;
+            for (const q of line.matchAll(/'([^']+)'/g)) for (const t of q[1].matchAll(/[A-Z][A-Za-z0-9_]*/g)) names.add(t[0]);
+          }
+          ['List','Map','Set','String','Object','Future','Stream','Widget','State','BuildContext','Duration','DateTime','Uri','Function','Iterable','Type','Null','Never','Error','Exception'].forEach((n) => names.delete(n));
+          let cfg = { packages: [] };
+          try { cfg = JSON.parse(fs.readFileSync('.dart_tool/package_config.json', 'utf8')); } catch (e) {}
+          const walk = (d, out) => { let es = []; try { es = fs.readdirSync(d, { withFileTypes: true }); } catch (e) {} for (const e of es) { const f = path.join(d, e.name); if (e.isDirectory()) walk(f, out); else if (e.name.endsWith('.dart')) out.push(f); } return out; };
+          if (names.size) {
+            const alt = [...names].join('|');
+            const cre = new RegExp('^\\s*(?:(?:abstract|final|base|sealed|interface|mixin)\\s+)*(?:class|mixin|typedef|enum)\\s+(' + alt + ')\\b', 'gm');
+            for (const p of cfg.packages) {
+              if (p.name === own || p.name === 'flutter' || /\/flutter\/packages\/|\/bin\/cache\//.test(p.rootUri)) continue;
+              const root = p.rootUri.startsWith('file://') ? decodeURI(p.rootUri.slice(7)) : path.resolve('.dart_tool', p.rootUri);
+              const hit = new Set();
+              for (const f of walk(path.join(root, p.packageUri || 'lib/'), [])) {
+                let s = ''; try { s = fs.readFileSync(f, 'utf8'); } catch (e) { continue; }
+                cre.lastIndex = 0; let mm; while ((mm = cre.exec(s))) hit.add(mm[1]);
+              }
+              if (hit.size) bump(p.name, 10 * hit.size);
+            }
+          }
+          console.log(Object.entries(score).sort((a, b) => b[1] - a[1]).slice(0, 4).map((e) => e[0]).join(' '));
+          NODE_CPL
+            )
+            echo "  paket tersangka: ${PKGS:-tidak ketemu}"
+            for P in $PKGS; do
+              [ "$TRIALS" -ge "$MAXTRIALS" ] && break
+              curl -fsS --max-time 30 "https://pub.dev/api/packages/$P" -o pub_versions.json 2>/dev/null || { echo "  ($P) gagal ambil daftar versi, lewati"; continue; }
+              VERS=$(PKG="$P" node - <<'NODE_VER'
+          const fs = require('fs');
+          const pkg = process.env.PKG;
+          let cur = '';
+          try { const l = fs.readFileSync('pubspec.lock', 'utf8'); const m = l.match(new RegExp('^  ' + pkg + ':\\n(?:    .*\\n)*?    version: "([^"]+)"', 'm')); if (m) cur = m[1]; } catch (e) {}
+          let vs = [];
+          try { vs = JSON.parse(fs.readFileSync('pub_versions.json', 'utf8')).versions.filter((v) => !v.retracted).map((v) => v.version); } catch (e) {}
+          const parse = (v) => v.split(/[.+-]/).slice(0, 3).map((x) => parseInt(x, 10) || 0);
+          const cmp = (a, b) => { const x = parse(a), y = parse(b); for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return y[i] - x[i]; return 0; };
+          vs = vs.filter((v) => !/-/.test(v)).sort(cmp);
+          const seen = new Set(), out = [];
+          for (const v of vs) {
+            const p = parse(v); const key = p[0] === 0 ? '0.' + p[1] : String(p[0]);
+            if (seen.has(key)) continue; seen.add(key);
+            if (v !== cur) out.push(v);
+          }
+          console.log(out.slice(0, 4).join(' '));
+          NODE_VER
+              )
+              for V in $VERS; do
+                [ "$TRIALS" -ge "$MAXTRIALS" ] && break
+                TRIALS=$((TRIALS+1))
+                cp pubspec.yaml pubspec.yaml.cc_try; cp pubspec.lock pubspec.lock.cc_try 2>/dev/null || true
+                PKG="$P" VER="$V" node - <<'NODE_SET'
+          const fs = require('fs');
+          const pkg = process.env.PKG, ver = process.env.VER;
+          let y = fs.readFileSync('pubspec.yaml', 'utf8');
+          const line = '  ' + pkg + ': ' + ver;
+          const ov = y.match(/^dependency_overrides:[ \t]*\n((?:[ \t]+.*\n?|\n)*)/m);
+          if (ov && new RegExp('^  ' + pkg + ':', 'm').test(ov[1])) {
+            const ls = y.split('\n'); const hdr = ls.findIndex((l) => /^dependency_overrides:/.test(l));
+            for (let i = hdr + 1; i < ls.length; i++) { if (new RegExp('^  ' + pkg + ':').test(ls[i])) { ls[i] = line; break; } if (/^\S/.test(ls[i])) break; }
+            y = ls.join('\n');
+          } else if (/^dependency_overrides:[ \t]*$/m.test(y)) {
+            y = y.replace(/^dependency_overrides:[ \t]*$/m, (h) => h + '\n' + line);
+          } else {
+            y = y.replace(/\s*$/, '\n') + '\ndependency_overrides:\n' + line + '\n';
+          }
+          fs.writeFileSync('pubspec.yaml', y);
+          NODE_SET
+                if ! flutter pub get > pub_try.log 2>&1; then
+                  echo "  [$P=$V] pub get gagal, lanjut"
+                  cp pubspec.yaml.cc_try pubspec.yaml; cp pubspec.lock.cc_try pubspec.lock 2>/dev/null || true
+                  continue
+                fi
+                if timeout 900 flutter build bundle > bundle_check.log 2>&1; then
+                  echo "✅ Compile lolos dengan override $P=$V"
+                  return 0
+                fi
+                N=$(grep -c 'Error:' bundle_check.log || true)
+                echo "  [$P=$V] compile masih gagal ($N error)"
+                if [ "$N" -lt "$BEST_ERR" ]; then
+                  BEST_ERR=$N; cp pubspec.yaml pubspec.yaml.cc_best; cp pubspec.lock pubspec.lock.cc_best 2>/dev/null || true
+                  break
+                fi
+                cp pubspec.yaml.cc_try pubspec.yaml; cp pubspec.lock.cc_try pubspec.lock 2>/dev/null || true
+              done
+              if [ -f pubspec.yaml.cc_best ]; then cp pubspec.yaml.cc_best pubspec.yaml; cp pubspec.lock.cc_best pubspec.lock 2>/dev/null || true; fi
+            done
+            if [ -f pubspec.yaml.cc_best ]; then
+              flutter pub get > /dev/null 2>&1 || true
+              echo "::warning::Belum ada kombinasi versi yang compile penuh. Memakai yang paling sedikit error ($BEST_ERR dari $BASE_ERR); sisanya muncul di build asli."
+            else
+              cp pubspec.yaml.cc0 pubspec.yaml; cp pubspec.lock.cc0 pubspec.lock 2>/dev/null || true
+              flutter pub get > /dev/null 2>&1 || true
+              echo "::warning::Tidak ada penyesuaian versi yang membantu, pubspec dikembalikan seperti semula."
+            fi
+            return 0
+          }
+
           # 3) pub get (tanpa flutter clean: runner baru + langkah "Clean stale artifacts" sudah bersih)
           if [ "$MODE" != "url" ]; then
             # "|| exit $?" wajib: tanpa ini, set -e mematikan script di pub get pertama yang gagal dan perbaikan otomatis tidak pernah jalan
             resolve_pub_get || exit $?
+            resolve_compile_errors || true
             patch_plugin_namespace
             if [ -f pubspec.yaml ] && grep -q "flutter_launcher_icons:" pubspec.yaml; then
               flutter pub run flutter_launcher_icons || echo "::warning::Pembuatan ikon launcher gagal, build lanjut"
