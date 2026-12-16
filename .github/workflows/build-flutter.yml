@@ -57,7 +57,7 @@ jobs:
           echo '${{ github.event.inputs.payload }}' > payload.json
           cat payload.json
 
-          # [bot-workflow] rev=2026-11-10.3 (versi Flutter ikut zaman project: tanggal terbit package di pubspec.lock dipakai sebelum tanggal file ZIP; sebelumnya 2026-11-10.2: autofix compile: setelah pub get dites compile cepat, package penyebab error dicari dari log lalu dicoba versi lain dari pub.dev sampai cocok; sebelumnya 2026-11-10.1: autofix Gradle: minSdk dinaikkan otomatis sesuai pesan manifest merger, ndkVersion dinaikkan/dipasang saat build gagal karena NDK; sebelumnya 2026-11-09.1: resep build: build sukses menulis recipe.json (versi Flutter yang dipakai) dan mengunggahnya sebagai artifact recipe-jobId untuk dicatat bot; sebelumnya 2026-11-07.4: pub get: kandidat terakhir mengganti package git yang konflik ke versi pub.dev; sebelumnya 2026-11-07.3: pub get: langkah C dependency_overrides 3 kandidat (git/host/any) dipilih lewat tes compile cepat, untuk konflik package git seperti better_player; sebelumnya 2026-11-07.2: dependency_overrides any; sebelumnya 2026-11-07.1: jenis jalur wajib eksplisit, tidak ada tebakan; sebelumnya 2026-11-04.4: build cepat: Flutter 1 keputusan tanpa uji satu-satu, build ZIP pakai jalur cepat 2 ABI + Gradle paralel; sebelumnya 2026-11-04.3: KHUSUS APK BIASA: cabang Gradle native/Genetic dihapus total dari workflow ini, Genetic hanya di build-android.yml; alur dispatch/payload/unduh ZIP/artifact apk-jobId mengikuti AMBIL_ALURGH; sebelumnya 2026-11-04.2 jalur dipisah via payload.projectType; 2026-11-04.1 alur Flutter mode ZIP disamakan dengan worker VPS; 2026-11-01.2 samain alur AMBIL_ALURGH: payload url+tag, cek ZIP kosong, run-name=jobId; 2026-10-27.2 tambah Free disk space)
+          # [bot-workflow] rev=2026-12-16.7 (Flutter dipilih dari Gradle/AGP/Kotlin di ZIP SEBELUM build: Flutter terbaru (maks default) yang syarat minimalnya dipenuhi project, syarat dibaca dari repo resmi Flutter; sebelumnya 2026-12-16.6: Flutter LAMA dan BARU: tangga turun versi Flutter saat kode gagal karena API Flutter berubah (maks 2 kali, berhenti kalau error tidak berkurang), Java 8 untuk AGP < 4, opsi flutter yang tidak dikenal Flutter lama dibuang otomatis; sebelumnya 2026-12-16.5: Flutter terlalu baru untuk Gradle/AGP project: turun ke Flutter stable yang lebih lama (maks 2 kali) sebelum melewati validasi; retry jaringan 2 kali dengan jeda bertambah; sebelumnya 2026-12-16.4: skrip Kotlin plugin disesuaikan dengan AGP di ZIP SEBELUM build (AGP < 9), bukan hanya setelah gagal; retry/timeout Gradle repository dinaikkan; sebelumnya 2026-12-16.3: autofix dari riwayat error: skrip Kotlin plugin 'kotlin { compilerOptions }' dibuat kompatibel dengan AGP < 9, validasi versi Gradle/AGP/Kotlin terhadap Flutter dilewati lewat flag resmi, gangguan jaringan 429/timeout dan SDK gagal pasang diulang sekali; sebelumnya 2026-12-16.2: versi lama DAN baru: Java 8/11/17/21 menurut Gradle/AGP project, Flutter terendah yang cocok untuk project lebih baru dari default, cek ulang lingkungan vs ZIP setelah Flutter final; sebelumnya 2026-12-16.1: alur baca-ZIP-dulu: laporan versi ZIP sebelum build, batas SDK dari pubspec.lock dipakai memilih Flutter, Flutter dinaikkan dengan lock ZIP tetap dipakai sebelum lock dibuang, NDK mengikuti Flutter terpilih tanpa mengubah project; sebelumnya 2026-11-10.3: versi Flutter ikut zaman project: tanggal terbit package di pubspec.lock dipakai sebelum tanggal file ZIP; sebelumnya 2026-11-10.2: autofix compile: setelah pub get dites compile cepat, package penyebab error dicari dari log lalu dicoba versi lain dari pub.dev sampai cocok; sebelumnya 2026-11-10.1: autofix Gradle: minSdk dinaikkan otomatis sesuai pesan manifest merger, ndkVersion dinaikkan/dipasang saat build gagal karena NDK; sebelumnya 2026-11-09.1: resep build: build sukses menulis recipe.json (versi Flutter yang dipakai) dan mengunggahnya sebagai artifact recipe-jobId untuk dicatat bot; sebelumnya 2026-11-07.4: pub get: kandidat terakhir mengganti package git yang konflik ke versi pub.dev; sebelumnya 2026-11-07.3: pub get: langkah C dependency_overrides 3 kandidat (git/host/any) dipilih lewat tes compile cepat, untuk konflik package git seperti better_player; sebelumnya 2026-11-07.2: dependency_overrides any; sebelumnya 2026-11-07.1: jenis jalur wajib eksplisit, tidak ada tebakan; sebelumnya 2026-11-04.4: build cepat: Flutter 1 keputusan tanpa uji satu-satu, build ZIP pakai jalur cepat 2 ABI + Gradle paralel; sebelumnya 2026-11-04.3: KHUSUS APK BIASA: cabang Gradle native/Genetic dihapus total dari workflow ini, Genetic hanya di build-android.yml; alur dispatch/payload/unduh ZIP/artifact apk-jobId mengikuti AMBIL_ALURGH; sebelumnya 2026-11-04.2 jalur dipisah via payload.projectType; 2026-11-04.1 alur Flutter mode ZIP disamakan dengan worker VPS; 2026-11-01.2 samain alur AMBIL_ALURGH: payload url+tag, cek ZIP kosong, run-name=jobId; 2026-10-27.2 tambah Free disk space)
           # Tipe build: payload.buildType dulu (dikirim bot), cadangan input build_type, default release
           BUILD_TYPE=$(jq -r '.buildType // empty' payload.json)
           [ -z "$BUILD_TYPE" ] && BUILD_TYPE="${{ github.event.inputs.build_type }}"
@@ -284,6 +284,37 @@ jobs:
             echo "✅ Flutter project → $DIR"
           fi
 
+      - name: Baca versi di ZIP user (laporan, project TIDAK diubah)
+        if: env.MODE != 'url'
+        working-directory: ${{ steps.detect.outputs.dir }}
+        run: |
+          set +e
+          {
+          echo "[versi-zip] ===== VERSI DI ZIP USER ====="
+          one() { grep -RhoE "$1" "${@:2}" 2>/dev/null | head -n 1; }
+          GR=$(ls android/*.gradle android/*.gradle.kts android/app/*.gradle android/app/*.gradle.kts 2>/dev/null)
+          echo "[versi-zip] pubspec environment : $(sed -n '/^environment:/,/^[^ \t#]/p' pubspec.yaml | grep -E '^[ \t]+(sdk|flutter):' | tr -s ' \n' ' ')"
+          if [ -f pubspec.lock ]; then
+            echo "[versi-zip] pubspec.lock sdks    : $(sed -n '/^sdks:/,$p' pubspec.lock | grep -E '^[ \t]+(dart|flutter):' | tr -s ' \n' ' ')"
+          else
+            echo "[versi-zip] pubspec.lock         : TIDAK ADA (versi package tidak terkunci, bot terpaksa menebak)"
+          fi
+          for f in .fvmrc .fvm/fvm_config.json .tool-versions; do [ -f "$f" ] && echo "[versi-zip] $f : $(tr -s ' \n' ' ' < "$f" | cut -c1-120)"; done
+          WP=android/gradle/wrapper/gradle-wrapper.properties
+          [ -f "$WP" ] && echo "[versi-zip] Gradle wrapper       : $(grep -oE 'gradle-[0-9.]+' "$WP" | head -n 1)"
+          echo "[versi-zip] Android Gradle Plugin: $(one 'com\.android\.(application|tools\.build:gradle)[^0-9]{1,40}[0-9]+\.[0-9]+(\.[0-9]+)?' $GR)"
+          echo "[versi-zip] Kotlin plugin        : $(one '(org\.jetbrains\.kotlin\.android|kotlin-gradle-plugin|kotlin_version)[^0-9]{1,40}[0-9]+\.[0-9]+\.[0-9]+' $GR)"
+          echo "[versi-zip] compileSdk           : $(one 'compileSdk(Version)?[^0-9]*[0-9]+' $GR)"
+          echo "[versi-zip] minSdk / targetSdk   : $(one 'minSdk(Version)?[^0-9]*[0-9]+' $GR) / $(one 'targetSdk(Version)?[^0-9]*[0-9]+' $GR)"
+          echo "[versi-zip] ndkVersion           : $(one 'ndkVersion[^0-9]*[0-9.]+' $GR)"
+          echo "[versi-zip] Java target project  : $(one '(JavaVersion\.VERSION_[0-9_]+|jvmTarget[^0-9]*[0-9.]+)' $GR)"
+          echo "[versi-zip] package dari git     : $(grep -cE '^[ \t]+git:' pubspec.yaml) | dependency_overrides: $(grep -qE '^dependency_overrides:' pubspec.yaml && echo ada || echo tidak)"
+          echo "[versi-zip] Rencana: lingkungan bot (Flutter/Dart, Java, SDK, NDK) disesuaikan dengan angka di atas; isi project tidak diubah."
+          } 2>&1 | tee /tmp/versi_zip.log
+          cp /tmp/versi_zip.log versi_zip.log 2>/dev/null || true
+          { echo '### Versi di ZIP user'; echo '```'; sed 's/^\[versi-zip\] //' /tmp/versi_zip.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
+          exit 0
+
       - name: Pilih versi Flutter (1 keputusan, tanpa uji satu-satu)
         id: fv
         if: env.MODE != 'url'
@@ -324,6 +355,16 @@ jobs:
           const pinned = readPinned();
           const dartRange = yamlConstraint('sdk');
           const flutterRange = yamlConstraint('flutter');
+          // Batas SDK dari pubspec.lock (blok "sdks:"): kebutuhan nyata semua package yang terkunci di ZIP.
+          function lockSdk(key) {
+            let t = ''; try { t = fs.readFileSync(dir + '/pubspec.lock', 'utf8'); } catch (_) { return ''; }
+            const m = t.match(/(?:^|\n)sdks:[ \t]*\r?\n((?:[ \t]+.*\r?\n?)*)/);
+            if (!m) return '';
+            const x = m[1].match(new RegExp('^[ \\t]+' + key + ':[ \\t]*["\']?([^"\'\\r\\n]+)', 'm'));
+            return x ? x[1].trim() : '';
+          }
+          const lockDart = lockSdk('dart');
+          const lockFlutter = lockSdk('flutter');
           function ver(s) { const m = String(s || '').match(/(?:v)?(\d+)\.(\d+)(?:\.(\d+))?/); return m ? [Number(m[1]), Number(m[2]), Number(m[3] || 0)] : null; }
           function cmp(a, b) { for (let i = 0; i < 3; i++) { if (a[i] !== b[i]) return a[i] - b[i]; } return 0; }
           function bumpCaret(lo) { if (lo[0] > 0) return [lo[0] + 1, 0, 0]; if (lo[1] > 0) return [0, lo[1] + 1, 0]; return [0, 0, lo[2] + 1]; }
@@ -342,6 +383,39 @@ jobs:
               return c === 0;
             }));
           }
+          const dartOk = (v) => (!dartRange || satisfies(v, dartRange)) && (!lockDart || satisfies(v, lockDart));
+          const flutterOk = (v) => (!flutterRange || satisfies(v, flutterRange)) && (!lockFlutter || satisfies(v, lockFlutter));
+          // Versi build di ZIP: Gradle wrapper, Android Gradle Plugin, Kotlin plugin, compileSdk (hanya dibaca, project tidak diubah).
+          function projectBuildVersions() {
+            const rd = (f) => { try { return fs.readFileSync(dir + '/' + f, 'utf8'); } catch (_) { return ''; } };
+            const pick = (re, texts) => { let best = null; for (const t of texts) { const g = new RegExp(re.source, 'g'); let m; while ((m = g.exec(t))) { const x = [Number(m[1]), Number(m[2]), Number(m[3] || 0)]; if (!best || cmp(x, best) > 0) best = x; } } return best; };
+            const gfiles = ['android/settings.gradle', 'android/settings.gradle.kts', 'android/build.gradle', 'android/build.gradle.kts', 'android/app/build.gradle', 'android/app/build.gradle.kts'].map(rd);
+            const wrap = rd('android/gradle/wrapper/gradle-wrapper.properties');
+            const gm = wrap.match(/gradle-(\d+)\.(\d+)(?:\.(\d+))?/);
+            const cs = pick(/compileSdk(?:Version)?[^0-9\n]{0,10}(\d+)()/, gfiles);
+            return {
+              gradle: gm ? [Number(gm[1]), Number(gm[2]), Number(gm[3] || 0)] : null,
+              agp: pick(/com\.android\.(?:application|tools\.build:gradle)[^0-9\n]{1,40}(\d+)\.(\d+)(?:\.(\d+))?/, gfiles),
+              kotlin: pick(/(?:org\.jetbrains\.kotlin\.android|kotlin-gradle-plugin|kotlin_version)[^0-9\n]{1,40}(\d+)\.(\d+)\.(\d+)/, gfiles),
+              compileSdk: cs ? cs[0] : null,
+            };
+          }
+          const vs = (x) => (x ? x.join('.') : '?');
+          // Syarat MINIMAL Gradle/AGP/Kotlin tiap rilis Flutter, dibaca dari repo resmi Flutter (DependencyVersionChecker.kt pada tag rilis).
+          // Hasil: { known:false } kalau rilis itu tidak punya berkas/aturan (berarti tidak ada syarat), melempar error kalau jaringan gagal.
+          async function flutterMinimums(version) {
+            let t;
+            if (process.env.CHECKER_DIR) { try { t = fs.readFileSync(process.env.CHECKER_DIR + '/' + version + '.kt', 'utf8'); } catch (_) { return { known: false }; } }
+            else {
+              try { t = await get('https://raw.githubusercontent.com/flutter/flutter/' + version + '/packages/flutter_tools/gradle/src/main/kotlin/DependencyVersionChecker.kt'); }
+              catch (e) { if (/HTTP 404/.test(e.message)) return { known: false }; throw e; }
+            }
+            const min = {};
+            const re = /error(Gradle|AGP|KGP|Kotlin)Version\b[^=\n]*=\s*(?:Version\(\s*)?(\d+)\s*[,.]\s*(\d+)(?:\s*[,.]\s*(\d+))?/g; let m;
+            while ((m = re.exec(t))) { const k = m[1] === 'Gradle' ? 'gradle' : m[1] === 'AGP' ? 'agp' : 'kotlin'; min[k] = [Number(m[2]), Number(m[3]), Number(m[4] || 0)]; }
+            return { known: Object.keys(min).length > 0, min };
+          }
+          const projectMeets = (pv, min) => ['gradle', 'agp', 'kotlin'].every((k) => !min[k] || !pv[k] || cmp(pv[k], min[k]) >= 0);
           function get(url) {
             return new Promise((resolve, reject) => https.get(url, (res) => {
               let d = ''; res.on('data', (c) => d += c);
@@ -349,7 +423,7 @@ jobs:
             }).on('error', reject));
           }
           (async () => {
-            console.log('pubspec environment: sdk="' + dartRange + '" flutter="' + flutterRange + '"');
+            console.log('pubspec environment: sdk="' + dartRange + '" flutter="' + flutterRange + '"; pubspec.lock sdks: dart="' + lockDart + '" flutter="' + lockFlutter + '"');
             // 1) Versi dikunci di ZIP dan ada di katalog stable -> pakai persis itu.
             if (pinned) {
               console.log('Versi di ZIP: ' + pinned.v + ' (dari ' + pinned.src + ')');
@@ -377,7 +451,7 @@ jobs:
               try {
                 const rawM = process.env.FLUTTER_RELEASES_FILE ? fs.readFileSync(process.env.FLUTTER_RELEASES_FILE, 'utf8') : await get('https://storage.googleapis.com/flutter_infra_release/releases/releases_linux.json');
                 const hitM = (JSON.parse(rawM).releases || []).find((r) => r.channel === 'stable' && r.archive && r.hash && String(r.hash).toLowerCase().startsWith(mrev));
-                const okM = hitM && (!dartRange || !hitM.dart_sdk_version || satisfies(hitM.dart_sdk_version, dartRange)) && (!flutterRange || satisfies(hitM.version, flutterRange));
+                const okM = hitM && (!hitM.dart_sdk_version || dartOk(hitM.dart_sdk_version)) && flutterOk(hitM.version);
                 if (okM && hitM.version !== FALLBACK) {
                   console.log('Versi ditebak dari .metadata: Flutter ' + hitM.version + ' (dart ' + hitM.dart_sdk_version + '), cadangan: ' + FALLBACK);
                   outAlt(FALLBACK); out(hitM.version); return;
@@ -429,7 +503,7 @@ jobs:
                 const defDate = defD ? new Date(defD.release_date) : new Date('2025-11-12');
                 if (pdate < defDate) {
                   const era = relsD
-                    .filter((r) => new Date(r.release_date) <= pdate && (!dartRange || !r.dart_sdk_version || satisfies(r.dart_sdk_version, dartRange)) && (!flutterRange || satisfies(r.version, flutterRange)))
+                    .filter((r) => new Date(r.release_date) <= pdate && (!r.dart_sdk_version || dartOk(r.dart_sdk_version)) && flutterOk(r.version))
                     .sort((a, b) => new Date(b.release_date) - new Date(a.release_date))[0];
                   if (era && era.version !== FALLBACK) {
                     console.log('Project terakhir diubah ' + pdate.toISOString().slice(0, 10) + ' -> Flutter zaman itu: ' + era.version + ' (dart ' + era.dart_sdk_version + '), cadangan: ' + FALLBACK);
@@ -438,9 +512,39 @@ jobs:
                 }
               } catch (e) { console.log('::warning::Gagal menebak versi dari tanggal project (' + e.message + '), pakai pemilihan biasa'); }
             }
+            // 1d) ZAMAN dari Gradle / AGP / Kotlin di ZIP: pilih Flutter TERBARU (paling tinggi default bot) yang syarat minimalnya
+            //     dipenuhi project. Syarat tiap rilis dibaca dari repo resmi Flutter, bukan tabel tulisan tangan. Base lama langsung
+            //     dapat Flutter lama, base baru dapat yang baru. Gagal baca (jaringan/format) -> lewati, pakai alur di bawah.
+            if (!pinned) {
+              try {
+                const pv = projectBuildVersions();
+                console.log('Versi build di ZIP: gradle=' + vs(pv.gradle) + ' agp=' + vs(pv.agp) + ' kotlin=' + vs(pv.kotlin) + ' compileSdk=' + (pv.compileSdk || '?'));
+                if ((pv.gradle || pv.agp || pv.kotlin) && dartOk(FALLBACK_DART) && flutterOk(FALLBACK)) {
+                  const rawG = process.env.FLUTTER_RELEASES_FILE ? fs.readFileSync(process.env.FLUTTER_RELEASES_FILE, 'utf8') : await get('https://storage.googleapis.com/flutter_infra_release/releases/releases_linux.json');
+                  const defV = ver(FALLBACK);
+                  const cands = (JSON.parse(rawG).releases || [])
+                    .filter((r) => r.channel === 'stable' && r.archive && ver(r.version) && cmp(ver(r.version), defV) <= 0 && (!r.dart_sdk_version || dartOk(r.dart_sdk_version)) && flutterOk(r.version))
+                    .sort((a, b) => cmp(ver(b.version), ver(a.version)));
+                  let chosen = null, tries = 0;
+                  for (const r of cands) {
+                    if (tries++ >= 14) break;
+                    const fm = await flutterMinimums(r.version);
+                    if (!fm.known) { chosen = r; console.log('Flutter ' + r.version + ': tidak ada syarat versi build, dianggap cocok'); break; }
+                    const okG = projectMeets(pv, fm.min);
+                    console.log('Flutter ' + r.version + ' butuh minimal gradle=' + vs(fm.min.gradle) + ' agp=' + vs(fm.min.agp) + ' kotlin=' + vs(fm.min.kotlin) + ' -> ' + (okG ? 'cocok' : 'project di bawah syarat'));
+                    if (okG) { chosen = r; break; }
+                  }
+                  if (chosen && chosen.version !== FALLBACK) {
+                    console.log('Flutter dipilih dari Gradle/AGP/Kotlin di ZIP: ' + chosen.version + ' (dart ' + chosen.dart_sdk_version + '), cadangan: ' + FALLBACK);
+                    outAlt(FALLBACK); out(chosen.version); return;
+                  }
+                  if (chosen) console.log('Flutter default ' + FALLBACK + ' cocok dengan Gradle/AGP/Kotlin di ZIP');
+                }
+              } catch (e) { console.log('::warning::Gagal mencocokkan Gradle/AGP/Kotlin dengan Flutter (' + e.message + '), pakai pemilihan biasa'); }
+            }
             // 2) Tidak ada versi di ZIP / tidak ditemukan -> alur biasa di bawah.
             // Jalur cepat: versi default cocok -> selesai, tanpa fetch katalog dan tanpa menimbang versi lain.
-            if (satisfies(FALLBACK_DART, dartRange) && satisfies(FALLBACK, flutterRange)) { console.log('Flutter default ' + FALLBACK + ' cocok (jalur cepat)'); out(FALLBACK); return; }
+            if (dartOk(FALLBACK_DART) && flutterOk(FALLBACK)) { console.log('Flutter default ' + FALLBACK + ' cocok (jalur cepat)'); out(FALLBACK); return; }
             const raw = process.env.FLUTTER_RELEASES_FILE
               ? fs.readFileSync(process.env.FLUTTER_RELEASES_FILE, 'utf8')
               : await get('https://storage.googleapis.com/flutter_infra_release/releases/releases_linux.json');
@@ -449,12 +553,25 @@ jobs:
             // Kalau ternyata sebuah dependency butuh Dart lebih baru, langkah pub get di bawah menaikkan Flutter otomatis.
             const stable = (JSON.parse(raw).releases || []).filter((r) => r.channel === 'stable' && r.archive && r.version);
             stable.sort((a, b) => String(b.release_date || '').localeCompare(String(a.release_date || '')));
-            const fits = (r) => (!dartRange || !r.dart_sdk_version || satisfies(r.dart_sdk_version, dartRange)) && (!flutterRange || satisfies(r.version, flutterRange));
+            const fits = (r) => (!r.dart_sdk_version || dartOk(r.dart_sdk_version)) && flutterOk(r.version);
             // Urutan sama dengan VPS: versi default dipakai kalau cocok, kalau tidak yang stable terbaru yang cocok.
             const def = stable.find((r) => r.version === FALLBACK);
             if (def && fits(def)) { console.log('Flutter default ' + FALLBACK + ' cocok'); out(FALLBACK); return; }
-            const pick = stable.find(fits);
-            if (pick) { console.log('Flutter dipilih: ' + pick.version + ' (dart ' + pick.dart_sdk_version + ')'); out(pick.version); return; }
+            const fitList = stable.filter(fits); // urut dari terbaru
+            const pick = fitList[0];
+            if (pick) {
+              // Project LAMA (batas atas SDK memotong versi default): ambil yang terbaru di dalam batas itu (pick).
+              // Project BARU (butuh Dart lebih tinggi dari default): ambil Flutter TERENDAH yang memenuhi, lompatan sekecil mungkin;
+              // yang terbaru jadi cadangan "alt" bila kode gagal dikompilasi.
+              const asc = [...fitList].sort((a, b) => String(a.release_date || '').localeCompare(String(b.release_date || '')));
+              const lowest = asc[0];
+              const dv = ver(FALLBACK_DART), lv = ver(lowest.dart_sdk_version);
+              if (dv && lv && cmp(dv, lv) < 0 && lowest.version !== pick.version) {
+                console.log('Project lebih baru dari default (butuh Dart >= ' + lowest.dart_sdk_version + '): Flutter terendah yang cocok ' + lowest.version + ', cadangan: ' + pick.version);
+                fs.appendFileSync(process.env.GITHUB_OUTPUT, 'alt=' + pick.version + '\n'); out(lowest.version); return;
+              }
+              console.log('Flutter dipilih: ' + pick.version + ' (dart ' + pick.dart_sdk_version + ')'); out(pick.version); return;
+            }
             console.log('::warning::Tidak ada Flutter stable yang cocok dengan batas pubspec (sdk="' + dartRange + '"), pakai ' + FALLBACK + ' (batas atas SDK diabaikan)');
             out(FALLBACK);
           })().catch((e) => { console.log('::warning::Gagal memilih versi Flutter (' + e.message + '), pakai ' + FALLBACK); out(FALLBACK); });
@@ -547,7 +664,7 @@ jobs:
           touch "$GP"
           sed -i '/kotlin.jvm.target.validation.mode/d' "$GP" || true
           sed -i '/# >>> DEY BUILD WORKER >>>/,/# <<< DEY BUILD WORKER <<</d;/# >>> RIZQY BUILD WORKER >>>/,/# <<< RIZQY BUILD WORKER <<</d' "$GP" || true
-          sed -i '/org.gradle.jvmargs/d;/org.gradle.parallel/d;/org.gradle.caching/d;/org.gradle.daemon/d;/org.gradle.configureondemand/d;/org.gradle.workers.max/d' "$GP" || true
+          sed -i '/org.gradle.jvmargs/d;/org.gradle.parallel/d;/org.gradle.caching/d;/org.gradle.daemon/d;/org.gradle.configureondemand/d;/org.gradle.workers.max/d;/systemProp.org.gradle.internal/d' "$GP" || true
           RAM_MB=$(free -m | awk '/^Mem:/{print $2}'); RAM_MB=${RAM_MB:-7000}
           CPUS=$(nproc 2>/dev/null || echo 2)
           if   [ "$RAM_MB" -lt 6144 ];  then XMX=2048; elif [ "$RAM_MB" -lt 10240 ]; then XMX=3072; else XMX=4096; fi
@@ -560,6 +677,11 @@ jobs:
             echo "org.gradle.daemon=false"
             echo "org.gradle.workers.max=$WORKERS"
             echo "kotlin.jvm.target.validation.mode=warning"
+            # Gangguan jaringan sesaat (maven 429 / timeout): Gradle mencoba ulang sendiri sebelum menyerah
+            echo "systemProp.org.gradle.internal.http.connectionTimeout=120000"
+            echo "systemProp.org.gradle.internal.http.socketTimeout=120000"
+            echo "systemProp.org.gradle.internal.repository.max.tentatives=6"
+            echo "systemProp.org.gradle.internal.repository.initial.backoff=2000"
           } >> "$GP"
           # useAndroidX hanya ditambah kalau project tidak punya; Jetifier TIDAK dipaksa (memperlambat, project yang butuh sudah menyetel sendiri)
           grep -q '^android.useAndroidX' "$GP" || echo "android.useAndroidX=true" >> "$GP"
@@ -577,21 +699,21 @@ jobs:
       - name: Use preinstalled NDK (skip download)
         working-directory: ${{ steps.detect.outputs.dir }}
         run: |
-          set -euo pipefail
+          set +e
+          # NDK mengikuti Flutter yang terpilih (flutter.ndkVersion). Project TIDAK diedit; kalau project
+          # menulis ndkVersion sendiri, langkah "Build Flutter APK" memasangnya sesuai angka di ZIP.
           SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
-          NDK_VER=$(ls -1 "$SDK/ndk" 2>/dev/null | sort -V | tail -n 1 || true)
-          if [ -z "$NDK_VER" ]; then
-            echo "ℹ️ Gak ada NDK preinstalled di $SDK/ndk -- biarin Gradle download."
-            exit 0
+          FR="$(dirname "$(dirname "$(readlink -f "$(command -v flutter)")")")"
+          FNDK=$(grep -rhoE 'ndkVersion[^"]{0,20}"[0-9]+\.[0-9]+\.[0-9]+"' "$FR/packages/flutter_tools/gradle/src/main" 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -n 1)
+          if [ -z "$FNDK" ]; then echo "ℹ️ ndkVersion bawaan Flutter tidak terbaca, biarkan Gradle yang memilih."; exit 0; fi
+          if [ -d "$SDK/ndk/$FNDK" ]; then echo "✅ NDK $FNDK (sesuai Flutter) sudah terpasang."; exit 0; fi
+          SDKM="$SDK/cmdline-tools/latest/bin/sdkmanager"
+          if [ -x "$SDKM" ]; then
+            echo "⬇️ Pasang NDK $FNDK (sesuai Flutter terpilih)"
+            yes | "$SDKM" "ndk;$FNDK" >/dev/null 2>&1
+            [ -f "$SDK/ndk/$FNDK/source.properties" ] && echo "✅ NDK $FNDK terpasang." || echo "::warning::NDK $FNDK gagal dipasang, Gradle akan mengunduh sendiri."
           fi
-          for f in android/app/build.gradle.kts android/app/build.gradle; do
-            if [ -f "$f" ] && grep -qE 'ndkVersion[[:space:]]*=?[[:space:]]*flutter\.ndkVersion' "$f"; then
-              sed -i -E 's/ndkVersion[[:space:]]*=?[[:space:]]*flutter\.ndkVersion/ndkVersion = "'"$NDK_VER"'"/' "$f"
-              echo "✅ $f -> ndkVersion = $NDK_VER (preinstalled, gak perlu download)"
-              exit 0
-            fi
-          done
-          echo "ℹ️ Baris 'ndkVersion = flutter.ndkVersion' gak ketemu -- dilewati."
+          exit 0
 
       - name: Build Flutter APK
         working-directory: ${{ steps.detect.outputs.dir }}
@@ -769,19 +891,30 @@ jobs:
           process.exit(0);
           AUTOFIX_JS
 
-          # 1) Java 17, kecuali Gradle project < 7.6 memakai Java 11
+          # 1) Java mengikuti Gradle project: lama -> 8/11, umum -> 17, project baru yang meminta Java 21 -> 21
           WRAPPER_PROPS="android/gradle/wrapper/gradle-wrapper.properties"
           [ -f "$WRAPPER_PROPS" ] || WRAPPER_PROPS="gradle/wrapper/gradle-wrapper.properties"
-          JAVA_PICK="${JAVA_HOME_17_X64:-$JAVA_HOME}"
+          JAVA_PICK="${JAVA_HOME_17_X64:-$JAVA_HOME}"; JAVA_WHY="bawaan 17"
+          GV=""; GM=""; GN=""
           if [ -f "$WRAPPER_PROPS" ]; then
             GV=$(grep 'distributionUrl' "$WRAPPER_PROPS" | grep -oE 'gradle-[0-9]+\.[0-9]+' | head -1 | sed 's/gradle-//' || true)
             GM=$(echo "$GV" | cut -d. -f1); GN=$(echo "$GV" | cut -d. -f2)
-            if [ -n "${JAVA_HOME_11_X64:-}" ] && [ -n "$GM" ] && { [ "$GM" -lt 7 ] || { [ "$GM" -eq 7 ] && [ "${GN:-0}" -lt 6 ]; }; }; then JAVA_PICK="$JAVA_HOME_11_X64"; fi
+            if [ -n "$GM" ]; then
+              if [ "$GM" -lt 5 ] && [ -n "${JAVA_HOME_8_X64:-}" ]; then JAVA_PICK="$JAVA_HOME_8_X64"; JAVA_WHY="Gradle $GV (sangat lama) -> Java 8"
+              elif { [ "$GM" -lt 7 ] || { [ "$GM" -eq 7 ] && [ "${GN:-0}" -lt 6 ]; }; } && [ -n "${JAVA_HOME_11_X64:-}" ]; then JAVA_PICK="$JAVA_HOME_11_X64"; JAVA_WHY="Gradle $GV (lama) -> Java 11"
+              elif { [ "$GM" -gt 8 ] || { [ "$GM" -eq 8 ] && [ "${GN:-0}" -ge 5 ]; }; } && [ -n "${JAVA_HOME_21_X64:-}" ] \
+                   && grep -RqsE 'JavaVersion\.VERSION_21|jvmTarget[^0-9]*"?21|jvmToolchain\(21\)|JavaLanguageVersion\.of\(21\)' android 2>/dev/null; then
+                JAVA_PICK="$JAVA_HOME_21_X64"; JAVA_WHY="project meminta Java 21 dan Gradle $GV mendukung -> Java 21"
+              else JAVA_WHY="Gradle $GV -> Java 17"; fi
+            fi
           fi
+          # AGP < 4 (project sangat lama) hanya jalan di Java 8
+          AGPV=$(grep -RhoE 'com\.android\.tools\.build:gradle:[0-9]+\.[0-9]+' android/build.gradle android/build.gradle.kts 2>/dev/null | grep -oE '[0-9]+\.[0-9]+$' | sort -V | head -n 1 || true)
+          if [ -n "$AGPV" ] && [ "${AGPV%%.*}" -lt 4 ] && [ -n "${JAVA_HOME_8_X64:-}" ]; then JAVA_PICK="$JAVA_HOME_8_X64"; JAVA_WHY="AGP $AGPV (sangat lama) -> Java 8"; fi
           export JAVA_HOME="$JAVA_PICK"; export PATH="$JAVA_HOME/bin:$PATH"
           flutter config --no-analytics >/dev/null 2>&1 || true
           flutter config --jdk-dir "$JAVA_HOME" >/dev/null 2>&1 || true
-          echo "Java: $JAVA_HOME (gradle wrapper: ${GV:-?})"
+          echo "Java: $JAVA_HOME (gradle wrapper: ${GV:-?}; alasan: $JAVA_WHY)"
 
           # 2) Android SDK: pasang HANYA compileSdk/build-tools/NDK eksplisit yang diminta project dan belum ada
           SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
@@ -838,6 +971,109 @@ jobs:
             install_flutter_archive "$WANT" "$AR"
           }
 
+          # 3a-kt) Skrip Kotlin plugin (pub-cache) yang memakai kotlin { compilerOptions { jvmTarget } } tanpa memasang plugin Kotlin
+          #        hanya jalan di AGP 9 (Kotlin bawaan). Project dengan AGP lama dibuat kompatibel; project AGP 9 dibiarkan.
+          #        Mode "proaktif" = sebelum build (AGP di ZIP terbaca dan < 9); "reaktif" = setelah build gagal dengan pola itu.
+          #        Return 10 kalau ada file plugin yang berubah. Project tidak disentuh.
+          patch_plugin_kotlin_dsl() {
+            [ -f .dart_tool/package_config.json ] || return 0
+            AGP_V=$(grep -RhoE 'com\.android\.(application|tools\.build:gradle)[^0-9]{1,40}[0-9]+\.[0-9]+' android/*.gradle android/*.gradle.kts 2>/dev/null | grep -oE '[0-9]+\.[0-9]+$' | sort -V | tail -n 1 || true)
+            export AGP_MAJOR="${AGP_V%%.*}"; export KT_MODE="${1:-reaktif}"
+            node - <<'NODE_KT' 2>&1 | tee -a autofix.log
+          const fs = require('fs'), path = require('path'), { fileURLToPath, pathToFileURL } = require('url');
+          const agp = parseInt(process.env.AGP_MAJOR || '0', 10);
+          const proactive = process.env.KT_MODE === 'proaktif';
+          if (proactive && !agp) process.exit(0); // AGP di ZIP tidak terbaca: jangan menyentuh plugin sebelum ada error
+          if (agp >= 9) { console.log('AUTOFIX: AGP ' + agp + ' (>= 9), skrip plugin tidak dipatch'); process.exit(0); }
+          const base = pathToFileURL(path.resolve('.dart_tool') + path.sep);
+          let cfg; try { cfg = JSON.parse(fs.readFileSync('.dart_tool/package_config.json', 'utf8')); } catch (e) { process.exit(0); }
+          const app = path.resolve('.');
+          let n = 0;
+          function cutBlock(src, re) {
+            const m = re.exec(src); if (!m) return null;
+            let i = src.indexOf('{', m.index), d = 0, j = i;
+            for (; j < src.length; j++) { if (src[j] === '{') d++; else if (src[j] === '}') { d--; if (d === 0) break; } }
+            if (d !== 0) return null;
+            return { start: m.index, end: j + 1, text: src.slice(m.index, j + 1) };
+          }
+          for (const p of cfg.packages || []) {
+            let root; try { root = fileURLToPath(new URL(p.rootUri.endsWith('/') ? p.rootUri : p.rootUri + '/', base)); } catch (e) { continue; }
+            if (path.resolve(root) === app) continue;
+            const g = path.join(root, 'android', 'build.gradle.kts');
+            if (!fs.existsSync(g)) continue;
+            let s = fs.readFileSync(g, 'utf8'); const orig = s;
+            const pb0 = cutBlock(s, /^[ \t]*plugins[ \t]*\{/m);
+            // Sebelum build: hanya plugin yang bergantung pada Kotlin bawaan AGP 9 (tidak memasang plugin Kotlin sendiri)
+            if (proactive && pb0 && /kotlin/.test(pb0.text)) continue;
+            const kb = cutBlock(s, /^[ \t]*kotlin[ \t]*\{/m);
+            if (kb && /jvmTarget|compilerOptions/.test(kb.text) && kb.text.split('\n').length <= 8) {
+              s = s.slice(0, kb.start) + '// [bot] blok kotlin { compilerOptions } dibuang: butuh AGP 9 / Kotlin 2.x\n' + s.slice(kb.end);
+              const pb = cutBlock(s, /^[ \t]*plugins[ \t]*\{/m);
+              const hasKotlinSrc = fs.existsSync(path.join(root, 'android', 'src', 'main', 'kotlin'));
+              if (hasKotlinSrc && pb && !/kotlin/.test(pb.text)) {
+                const at = s.indexOf('{', pb.start) + 1;
+                s = s.slice(0, at) + '\n    id("org.jetbrains.kotlin.android")' + s.slice(at);
+              }
+            }
+            if (s !== orig) { fs.writeFileSync(g, s); n++; console.log('AUTOFIX: [' + (proactive ? 'sebelum build' : 'setelah gagal') + '] skrip Kotlin plugin ' + p.name + ' dibuat kompatibel dengan AGP ' + (agp || '?') + ' (' + g.split('.pub-cache/').pop() + ')'); }
+          }
+          process.exit(n > 0 ? 10 : 0);
+          NODE_KT
+            return "${PIPESTATUS[0]}"
+          }
+
+          # 3a-cek) CEK ULANG setelah Flutter final: lingkungan bot harus cocok dengan angka di ZIP. Yang kurang dipasang,
+          #         yang tidak bisa dipasang cuma dilaporkan. Project tidak diubah. Tidak pernah menggagalkan build.
+          cek_ulang_lingkungan() {
+            (
+              set +e
+              echo "[cek-ulang] ===== CEK ULANG: lingkungan bot vs isi ZIP ====="
+              FDART=$(flutter --version 2>/dev/null | grep -oE 'Dart [0-9]+\.[0-9]+\.[0-9]+' | head -n 1 | grep -oE '[0-9]+\.[0-9]+\.[0-9]+')
+              FVER=$(flutter --version 2>/dev/null | head -n 1 | grep -oE 'Flutter [0-9]+\.[0-9]+\.[0-9]+' | grep -oE '[0-9]+\.[0-9]+\.[0-9]+')
+              MIN_DART=$(sed -n '/^sdks:/,$p' pubspec.lock 2>/dev/null | grep -E '^[[:space:]]+dart:' | head -n 1 | grep -oE '[0-9]+\.[0-9]+(\.[0-9]+)?' | head -n 1)
+              if [ -z "$MIN_DART" ]; then
+                MIN_DART=$(sed -n '/^environment:/,/^[^ \t#]/p' pubspec.yaml 2>/dev/null | grep -E '^[[:space:]]+sdk:' | head -n 1 | grep -oE '[0-9]+\.[0-9]+(\.[0-9]+)?' | head -n 1)
+              fi
+              if [ -n "$MIN_DART" ] && [ -n "$FDART" ]; then
+                if [ "$(printf '%s\n%s\n' "$MIN_DART" "$FDART" | sort -V | head -n 1)" = "$MIN_DART" ]; then
+                  echo "[cek-ulang] ✅ Dart $FDART (Flutter $FVER) memenuhi kebutuhan ZIP (>= $MIN_DART)"
+                else
+                  echo "[cek-ulang] ⚠️ Dart $FDART (Flutter $FVER) LEBIH RENDAH dari kebutuhan ZIP (>= $MIN_DART)"
+                fi
+              else
+                echo "[cek-ulang] ℹ️ Dart $FDART (Flutter $FVER); ZIP tidak menyebut batas Dart"
+              fi
+              JMAJ=$(java -version 2>&1 | head -n 1 | grep -oE '"[0-9]+(\.[0-9]+)?' | tr -d '"' | sed -E 's/^1\.([0-9]+)/\1/' | cut -d. -f1)
+              if [ -n "${GM:-}" ]; then
+                OKJ=1
+                { [ "${JMAJ:-0}" -ge 17 ] && { [ "$GM" -lt 7 ] || { [ "$GM" -eq 7 ] && [ "${GN:-0}" -lt 3 ]; }; }; } && OKJ=0
+                { [ "${JMAJ:-0}" -ge 21 ] && { [ "$GM" -lt 8 ] || { [ "$GM" -eq 8 ] && [ "${GN:-0}" -lt 5 ]; }; }; } && OKJ=0
+                { [ "${JMAJ:-0}" -lt 17 ] && [ "$GM" -ge 9 ]; } && OKJ=0
+                [ "$OKJ" -eq 1 ] && echo "[cek-ulang] ✅ Java $JMAJ cocok dengan Gradle $GV" || echo "[cek-ulang] ⚠️ Java $JMAJ mungkin tidak cocok dengan Gradle $GV"
+              fi
+              SDKR="${SDK:-${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}}"; SDKMR="$SDKR/cmdline-tools/latest/bin/sdkmanager"
+              if [ -n "$SDKR" ]; then
+                CS=$(grep -RhoE 'compileSdk(Version)?[^0-9]*[0-9]+' android 2>/dev/null | grep -oE '[0-9]+$' | sort -nr | head -n 1)
+                BTV=$(grep -RhoE 'buildToolsVersion[^0-9]*[0-9.]+' android 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | sort -V | tail -n 1)
+                NDKP=$(grep -RhoE 'ndkVersion[^0-9]*[0-9.]+' android 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | sort -V | tail -n 1)
+                FRT="$(dirname "$(dirname "$(readlink -f "$(command -v flutter)")")")"
+                NDKF=$(grep -rhoE 'ndkVersion[^"]{0,20}"[0-9]+\.[0-9]+\.[0-9]+"' "$FRT/packages/flutter_tools/gradle/src/main" 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -n 1)
+                need() { # $1 label, $2 folder, $3 paket sdkmanager
+                  [ -z "$4" ] && return 0
+                  if [ -d "$2" ]; then echo "[cek-ulang] ✅ $1 $4 terpasang"; return 0; fi
+                  if [ -x "$SDKMR" ]; then yes | "$SDKMR" "$3" >/dev/null 2>&1; fi
+                  [ -d "$2" ] && echo "[cek-ulang] ✅ $1 $4 tadinya kurang, sekarang dipasang" || echo "[cek-ulang] ⚠️ $1 $4 kurang dan gagal dipasang (Gradle akan mencoba sendiri)"
+                }
+                need "Android platform" "$SDKR/platforms/android-$CS" "platforms;android-$CS" "$CS"
+                need "build-tools" "$SDKR/build-tools/$BTV" "build-tools;$BTV" "$BTV"
+                need "NDK (ditulis project)" "$SDKR/ndk/$NDKP" "ndk;$NDKP" "$NDKP"
+                [ -z "$NDKP" ] && need "NDK (bawaan Flutter)" "$SDKR/ndk/$NDKF" "ndk;$NDKF" "$NDKF"
+              fi
+              echo "[cek-ulang] ===== selesai ====="
+            )
+            return 0
+          }
+
           # 3a-0) Dependency (mis. better_player dari git) butuh Dart SDK lebih baru dari Flutter terpilih
           #       ("requires SDK version >=3.12.0"). Pasang Flutter stable terendah yang Dart-nya cukup.
           upgrade_flutter_for_dart() {
@@ -864,6 +1100,48 @@ jobs:
           NODE2
             )
             if [ -z "$PICK" ]; then echo "::warning::Tidak ada Flutter stable dengan Dart >= $NEED di katalog resmi"; return 1; fi
+            install_flutter_archive "${PICK%% *}" "${PICK#* }"
+            return $?
+          }
+
+          # 3a-down) Flutter yang terpilih terlalu BARU untuk Gradle/AGP/Kotlin di ZIP ("Your project's Gradle version (8.7.0) is lower
+          #          than Flutter's minimum supported version of 9.3.1"). Pasang Flutter stable yang tepat satu langkah lebih lama,
+          #          dengan Dart tetap memenuhi batas ZIP (pubspec.lock / pubspec.yaml). Gagal (return 1) kalau tidak ada yang lebih lama.
+          downgrade_flutter_for_gradle() {
+            local CURV MIND PICK KIND="${1:-gradle}"
+            CURV=$(flutter --version 2>/dev/null | head -n 1 | grep -oE 'Flutter [0-9]+\.[0-9]+\.[0-9]+' | grep -oE '[0-9]+\.[0-9]+\.[0-9]+')
+            MIND=$(sed -n '/^sdks:/,$p' pubspec.lock 2>/dev/null | grep -E '^[[:space:]]+dart:' | head -n 1 | grep -oE '[0-9]+\.[0-9]+(\.[0-9]+)?' | head -n 1)
+            if [ -z "$MIND" ]; then
+              MIND=$(sed -n '/^environment:/,/^[^ \t#]/p' pubspec.yaml 2>/dev/null | grep -E '^[[:space:]]+sdk:' | head -n 1 | grep -oE '[0-9]+\.[0-9]+(\.[0-9]+)?' | head -n 1)
+            fi
+            echo "ℹ️ Flutter $CURV terlalu baru untuk Gradle/AGP di ZIP, mencari Flutter stable satu langkah lebih lama (Dart >= ${MIND:-apa saja})"
+            PICK=$(CUR="$CURV" MIND="${MIND:-0.0.0}" KIND="$KIND" node - <<'NODE3'
+          const https = require('https');
+          const v = (x) => { const m = String(x).match(/(\d+)\.(\d+)\.(\d+)/); return m ? [+m[1], +m[2], +m[3]] : null; };
+          const cmp = (a, b) => { for (let i = 0; i < 3; i++) if (a[i] !== b[i]) return a[i] - b[i]; return 0; };
+          const cur = v(process.env.CUR), need = v(process.env.MIND) || [0, 0, 0];
+          https.get('https://storage.googleapis.com/flutter_infra_release/releases/releases_linux.json', (res) => {
+            let d = ''; res.on('data', (c) => d += c);
+            res.on('end', () => {
+              try {
+                const rel = (JSON.parse(d).releases || []).filter((r) => r.channel === 'stable' && r.archive && v(r.version) && v(r.dart_sdk_version));
+                const older = rel.filter((r) => cur && cmp(v(r.version), cur) < 0 && (v(r.version)[0] !== cur[0] || v(r.version)[1] !== cur[1]) && cmp(v(r.dart_sdk_version), need) >= 0 && v(r.dart_sdk_version)[0] < 4);
+                older.sort((a, b) => cmp(v(b.version), v(a.version))); // yang terbaru di antara yang lebih lama
+                if (process.env.KIND === 'api') { // tangga: patch terbaru tiap minor, lompat 3 minor ke bawah
+                  const seen = new Set(), per = [];
+                  for (const r of older) { const k = v(r.version)[0] + '.' + v(r.version)[1]; if (!seen.has(k)) { seen.add(k); per.push(r); } }
+                  if (per.length) { const r = per[Math.min(per.length - 1, 2)]; console.log(r.version + ' ' + r.archive); }
+                  return;
+                }
+                if (older.length) console.log(older[0].version + ' ' + older[0].archive);
+              } catch (e) {}
+            });
+          }).on('error', () => {});
+          NODE3
+            )
+            if [ -z "$PICK" ]; then echo "::warning::Tidak ada Flutter stable yang lebih lama dengan Dart >= ${MIND:-0}"; return 1; fi
+            if [ "$KIND" = "api" ]; then echo "AUTOFIX: Flutter diturunkan ${CURV} -> ${PICK%% *} (kode ZIP tampaknya ditulis untuk Flutter lebih lama)" | tee -a autofix.log
+            else echo "AUTOFIX: Flutter diturunkan ${CURV} -> ${PICK%% *} supaya cocok dengan Gradle/AGP di ZIP" | tee -a autofix.log; fi
             install_flutter_archive "${PICK%% *}" "${PICK#* }"
             return $?
           }
@@ -906,6 +1184,13 @@ jobs:
             flutter pub get 2>&1 | tee pub_get.log
             local RCP=${PIPESTATUS[0]}
             [ "$RCP" -eq 0 ] && return 0
+            # Urutan: lingkungan bot yang menyesuaikan, bukan isi project. Kalau gagal karena butuh Dart lebih baru,
+            # naikkan Flutter DULU dengan pubspec.lock dari ZIP tetap dipakai. Lock baru dibuang kalau masih gagal.
+            NEED_DART0=$(grep -oE 'SDK version (>=|\^)[0-9]+\.[0-9]+(\.[0-9]+)?' pub_get.log | grep -oE '[0-9]+\.[0-9]+(\.[0-9]+)?' | sort -V | tail -n 1 || true)
+            if [ -n "$NEED_DART0" ] && upgrade_flutter_for_dart "$NEED_DART0"; then
+              flutter pub get 2>&1 | tee pub_get.log
+              [ "${PIPESTATUS[0]}" -eq 0 ] && { echo "✅ pub get berhasil setelah Flutter dinaikkan (pubspec.lock dari ZIP tetap dipakai)"; return 0; }
+            fi
             if [ -f pubspec.lock ]; then
               echo "⚠️ pub get gagal dengan pubspec.lock dari ZIP, coba ulang tanpa lock"
               rm -f pubspec.lock
@@ -1211,6 +1496,8 @@ jobs:
             resolve_pub_get || exit $?
             resolve_compile_errors || true
             patch_plugin_namespace
+            patch_plugin_kotlin_dsl proaktif || true
+            cek_ulang_lingkungan
             if [ -f pubspec.yaml ] && grep -q "flutter_launcher_icons:" pubspec.yaml; then
               flutter pub run flutter_launcher_icons || echo "::warning::Pembuatan ikon launcher gagal, build lanjut"
             fi
@@ -1267,6 +1554,79 @@ jobs:
             sed -i -E "s/^org.gradle.jvmargs=-Xmx[0-9]+m/org.gradle.jvmargs=-Xmx$(( ${GRADLE_XMX:-3072} + 1024 ))m/" "$GP" || true
             $BUILD_CMD 2>&1 | tee -a build.log
             RC=${PIPESTATUS[0]}
+          fi
+          # AUTOFIX dari riwayat error build (sisi sistem, bukan isi project):
+          # (d) Flutter LAMA tidak mengenal sebagian opsi build ("Could not find an option named --xxx"): buang opsi itu, ulang SEKALI.
+          if [ "$RC" -ne 0 ] && grep -qE "Could not find an option named \"?--?[a-z-]+" build.log; then
+            BADOPT=$(grep -oE "Could not find an option named \"?--?[a-z-]+" build.log | grep -oE -- "--?[a-z-]+$" | head -n 1)
+            if [ -n "$BADOPT" ] && echo "$BUILD_CMD" | grep -q -- "$BADOPT"; then
+              echo "AUTOFIX: Flutter ini tidak mengenal opsi $BADOPT, dibuang dari perintah build" | tee -a autofix.log
+              BUILD_CMD=$(echo "$BUILD_CMD" | sed -E "s/ ${BADOPT}( |$)/ /")
+              $BUILD_CMD 2>&1 | tee build.log
+              RC=${PIPESTATUS[0]}
+            fi
+          fi
+          # (a) Gangguan jaringan sesaat (maven 429 / timeout / reset) atau Gradle gagal memasang komponen SDK:
+          #     pasang komponen yang disebut lewat sdkmanager, tunggu, ulang sampai 2 kali (jeda 20 dan 80 detik).
+          NET_RE="status code 429|Received status code 5[0-9][0-9]|Read timed out|Connection reset|Premature end of Content-Length|Could not GET '|Failed to install the following (Android )?SDK components"
+          CHK=build.log
+          for TRYN in 1 2; do
+            [ "$RC" -ne 0 ] || break
+            grep -qE "\.dart:[0-9]+:[0-9]+: Error:" "$CHK" && break
+            grep -qE "$NET_RE" "$CHK" || break
+            SDKR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"; SDKMR="$SDKR/cmdline-tools/latest/bin/sdkmanager"
+            COMPS=$(grep -oE '(platforms;android-[0-9]+|build-tools;[0-9]+(\.[0-9]+)+|ndk;[0-9]+(\.[0-9]+)+|cmake;[0-9]+(\.[0-9]+)+)' "$CHK" | sort -u || true)
+            WAIT=$(( TRYN == 1 ? 20 : 80 ))
+            echo "AUTOFIX: gangguan jaringan / komponen SDK gagal, ulang ke-$TRYN setelah ${WAIT} detik (komponen: ${COMPS:-tidak disebut})" | tee -a autofix.log
+            if [ -n "$COMPS" ] && [ -x "$SDKMR" ]; then
+              for C in $COMPS; do yes | "$SDKMR" "$C" >/dev/null 2>&1 || true; done
+            fi
+            sleep "$WAIT"
+            $BUILD_CMD 2>&1 | tee build_retry.log
+            RC=${PIPESTATUS[0]}
+            cat build_retry.log >> build.log
+            CHK=build_retry.log
+          done
+          # (b) "Your project's Gradle version (8.7.0) is lower than Flutter's minimum supported version of 9.3.1":
+          #     Flutter yang terpilih lebih baru dari Gradle/AGP/Kotlin di ZIP. Urutan: (1) turun ke Flutter stable yang lebih lama
+          #     (maks 2 kali, Dart tetap memenuhi batas ZIP); (2) kalau masih gagal, flag resmi Flutter untuk melewati validasi.
+          #     Isi project tidak diubah.
+          MINV_RE="is lower than Flutter's minimum supported version"
+          if [ "$RC" -ne 0 ] && grep -qE "$MINV_RE" build.log; then
+            echo "AUTOFIX: $(grep -m1 -E "$MINV_RE" build.log | sed -E 's/^.*(Your project)/\1/' | cut -c1-170)" | tee -a autofix.log
+            for DOWN in 1 2; do
+              [ "$RC" -ne 0 ] && grep -qE "$MINV_RE" build.log || break
+              cp build.log "build_before_down_$DOWN.log"
+              downgrade_flutter_for_gradle || break
+              sed -i "s|^flutter.sdk=.*|flutter.sdk=$FLUTTER_ROOT|" android/local.properties 2>/dev/null || true
+              rm -rf .dart_tool build android/.gradle android/build android/app/build
+              resolve_pub_get || break
+              patch_plugin_namespace
+              patch_plugin_kotlin_dsl proaktif || true
+              cek_ulang_lingkungan
+              $BUILD_CMD 2>&1 | tee build.log
+              RC=${PIPESTATUS[0]}
+            done
+            if [ "$RC" -ne 0 ] && grep -qE "$MINV_RE" build.log; then
+              echo "AUTOFIX: Flutter lebih lama tidak membantu, validasi versi build dilewati (--android-skip-build-dependency-validation)" | tee -a autofix.log
+              BUILD_CMD="$BUILD_CMD --android-skip-build-dependency-validation"
+              $BUILD_CMD 2>&1 | tee build.log
+              RC=${PIPESTATUS[0]}
+            fi
+          fi
+          # (c) Skrip Gradle plugin (pub-cache) memakai kotlin { compilerOptions { jvmTarget } } yang butuh AGP 9 / Kotlin 2.x:
+          #     "Unresolved reference: compilerOptions / jvmTarget" di .../build.gradle.kts. Pada project AGP < 9, blok itu dibuang
+          #     dari skrip plugin (jvmTarget sudah diatur gradle.properties + JDK runner) dan plugin Kotlin dipasang di plugin yang
+          #     punya sumber Kotlin tapi belum memasangnya. Hanya file plugin di pub-cache yang disentuh, bukan project. Build ulang SEKALI.
+          if [ "$RC" -ne 0 ] && [ -f .dart_tool/package_config.json ] \
+             && grep -qE "build\.gradle\.kts[^[:space:]]*:[0-9]+(:[0-9]+)?:? Unresolved reference|Unresolved reference: (compilerOptions|jvmTarget)" build.log; then
+            patch_plugin_kotlin_dsl reaktif; KT_RC=$?
+            if [ "$KT_RC" -eq 10 ]; then
+              $BUILD_CMD 2>&1 | tee -a build.log
+              RC=${PIPESTATUS[0]}
+            else
+              echo "::warning::Error Kotlin DSL di plugin terdeteksi, tetapi tidak ada skrip plugin yang bisa dipatch otomatis."
+            fi
           fi
           # compileSdk terlalu rendah ("... compile against version 36 or later of the Android APIs"):
           # naikkan compileSdk ke angka yang diminta, pasang platform-nya, lalu build ulang SEKALI.
@@ -1378,10 +1738,42 @@ jobs:
               rm -rf .dart_tool build android/.gradle android/build android/app/build
               if resolve_pub_get; then
                 patch_plugin_namespace
+                patch_plugin_kotlin_dsl proaktif || true
+                cek_ulang_lingkungan
                 $BUILD_CMD 2>&1 | tee -a build.log
                 RC=${PIPESTATUS[0]}
               fi
             fi
+          fi
+          # (e) TANGGA FLUTTER KE BAWAH: kode Dart di ZIP gagal dikompilasi dengan pola "API berubah" (method/getter tidak ada,
+          #     parameter tidak dikenal, hashValues dst.), tanda project ditulis untuk Flutter yang lebih LAMA dari yang terpilih.
+          #     Turun 3 minor per langkah (patch terbaru tiap minor), Dart tetap memenuhi batas ZIP, maksimal 2 langkah.
+          #     Berhenti kalau jumlah error tidak berkurang. Error struktur (kurung kurang dll) dan file hilang tidak ditolong ganti versi.
+          DRIFT_RE="isn't defined for the (class|type)|The (getter|method|operator|setter) '[^']+' isn't defined|No named parameter with the name|Too (many|few) positional arguments|can't be assigned to the (parameter|variable) type|hashValues|hashList|is missing implementations"
+          if [ "$RC" -ne 0 ] && [ "$MODE" != "url" ] \
+             && grep -qE "\.dart:[0-9]+:[0-9]+: Error:" build.log \
+             && grep -qE "$DRIFT_RE" build.log \
+             && ! grep -qE "Error when reading|Classes can't be declared inside other classes|Expected ';' after this|Can't find '\}' to match" build.log; then
+            for LN in 1 2; do
+              [ "$RC" -ne 0 ] || break
+              grep -qE "$DRIFT_RE" build.log || break
+              cp build.log "build_before_ladder_$LN.log"
+              ERR0=$(grep -cE "\.dart:[0-9]+:[0-9]+: Error:" build.log || true)
+              downgrade_flutter_for_gradle api || break
+              sed -i "s|^flutter.sdk=.*|flutter.sdk=$FLUTTER_ROOT|" android/local.properties 2>/dev/null || true
+              rm -rf .dart_tool build android/.gradle android/build android/app/build
+              resolve_pub_get || break
+              patch_plugin_namespace
+              patch_plugin_kotlin_dsl proaktif || true
+              cek_ulang_lingkungan
+              $BUILD_CMD 2>&1 | tee build.log
+              RC=${PIPESTATUS[0]}
+              ERR1=$(grep -cE "\.dart:[0-9]+:[0-9]+: Error:" build.log || true)
+              if [ "$RC" -ne 0 ] && [ "${ERR1:-0}" -ge "${ERR0:-0}" ]; then
+                echo "AUTOFIX: error tidak berkurang (${ERR0} -> ${ERR1}), berhenti turun versi Flutter" | tee -a autofix.log
+                break
+              fi
+            done
           fi
           # Resep build: catat versi Flutter yang BENAR-BENAR dipakai build sukses (termasuk kalau tadi pindah ke versi cadangan)
           if [ "$RC" -eq 0 ] && [ "$MODE" != "url" ]; then
