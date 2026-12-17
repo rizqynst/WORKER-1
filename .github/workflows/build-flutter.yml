@@ -1490,9 +1490,41 @@ jobs:
             return 0
           }
 
+          # Cek isi project SEBELUM coba-coba versi: aset di pubspec dan sintaks folder lib
+          cek_isi_project() {
+            echo "[cek-isi] ===== cek pubspec (aset/font) dan folder lib ====="
+            local BAD=0
+            node - <<'NODE_ASET' || BAD=1
+          const fs = require('fs');
+          let inFlutter = false, inAssets = false, ai = 0; const miss = [];
+          for (const raw of fs.readFileSync('pubspec.yaml', 'utf8').split(/\r?\n/)) {
+            if (!raw.trim() || raw.trim().startsWith('#')) continue;
+            const ind = raw.length - raw.trimStart().length, t = raw.trim();
+            if (ind === 0) { inFlutter = t.startsWith('flutter:'); inAssets = false; continue; }
+            if (!inFlutter) continue;
+            if (t.startsWith('assets:')) { inAssets = true; ai = ind; continue; }
+            if (inAssets && (ind < ai || (ind === ai && !t.startsWith('-')))) inAssets = false;
+            let m = inAssets ? t.match(/^-\s+(?:path:\s*)?([^#]+)/) : null;
+            if (!m) m = t.match(/^-?\s*asset:\s*([^#]+)/);
+            if (!m) continue;
+            const f = m[1].trim().replace(/^["']|["']$/g, '');
+            if (f && !f.startsWith('packages/') && !fs.existsSync(f)) miss.push(f);
+          }
+          for (const f of miss) console.log('::error::Aset ditulis di pubspec.yaml tapi tidak ada di ZIP: ' + f);
+          process.exit(miss.length ? 1 : 0);
+          NODE_ASET
+            # dart format hanya mem-parsing: gagal kalau sintaks rusak (kurung kurang, class di dalam class)
+            if [ -d lib ] && ! dart format --output=none lib > syntax.log 2>&1; then
+              echo "::error::Sintaks Dart di folder lib rusak. Ini kode project, bukan versi."
+              head -n 40 syntax.log; BAD=1
+            fi
+            [ "$BAD" -eq 0 ] && echo "[cek-isi] aman" || return 1
+          }
+
           # 3) pub get (tanpa flutter clean: runner baru + langkah "Clean stale artifacts" sudah bersih)
           if [ "$MODE" != "url" ]; then
             # "|| exit $?" wajib: tanpa ini, set -e mematikan script di pub get pertama yang gagal dan perbaikan otomatis tidak pernah jalan
+            cek_isi_project || exit 1
             resolve_pub_get || exit $?
             resolve_compile_errors || true
             patch_plugin_namespace
