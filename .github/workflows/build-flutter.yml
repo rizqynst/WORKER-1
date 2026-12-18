@@ -1490,6 +1490,37 @@ jobs:
             return 0
           }
 
+          # Perbaiki Android embedding v1 (ditolak Flutter baru) sebelum build
+          fix_android_v2() {
+            local M=android/app/src/main/AndroidManifest.xml
+            if [ ! -f "$M" ]; then
+              echo "AUTOFIX: AndroidManifest.xml tidak ada, folder android dilengkapi (flutter create)" | tee -a autofix.log
+              flutter create --platforms=android . || return 1
+            fi
+            node - <<'NODE_V2'
+          const fs = require('fs'), path = require('path');
+          const M = 'android/app/src/main/AndroidManifest.xml';
+          let x = fs.readFileSync(M, 'utf8'); const o = x;
+          x = x.replace(/\s*android:name="io\.flutter\.app\.FlutterApplication"/g, '');
+          x = x.replace(/(android:name="flutterEmbedding"\s+android:value=")1"/, '$12"');
+          if (!x.includes('"flutterEmbedding"'))
+            x = x.replace('</application>', '    <meta-data android:name="flutterEmbedding" android:value="2" />\n    </application>');
+          if (x !== o) { fs.writeFileSync(M, x); console.log('AUTOFIX: AndroidManifest.xml diubah ke embedding v2'); }
+          const walk = (d) => !fs.existsSync(d) ? [] : fs.readdirSync(d, { withFileTypes: true })
+            .flatMap((e) => e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]);
+          for (const f of walk('android/app/src/main').filter((f) => /MainActivity\.(kt|java)$/.test(f))) {
+            const c = fs.readFileSync(f, 'utf8');
+            if (!/io\.flutter\.app\./.test(c)) continue;
+            const pkg = (c.match(/^\s*package\s+([\w.]+)/m) || [])[1];
+            if (!pkg) continue;
+            fs.writeFileSync(f, f.endsWith('.kt')
+              ? `package ${pkg}\n\nimport io.flutter.embedding.android.FlutterActivity\n\nclass MainActivity : FlutterActivity()\n`
+              : `package ${pkg};\n\nimport io.flutter.embedding.android.FlutterActivity;\n\npublic class MainActivity extends FlutterActivity {}\n`);
+            console.log('AUTOFIX: ' + f + ' diganti ke embedding v2');
+          }
+          NODE_V2
+          }
+
           # Cek isi project SEBELUM coba-coba versi: aset di pubspec dan sintaks folder lib
           cek_isi_project() {
             echo "[cek-isi] ===== cek pubspec (aset/font) dan folder lib ====="
@@ -1524,6 +1555,7 @@ jobs:
           # 3) pub get (tanpa flutter clean: runner baru + langkah "Clean stale artifacts" sudah bersih)
           if [ "$MODE" != "url" ]; then
             # "|| exit $?" wajib: tanpa ini, set -e mematikan script di pub get pertama yang gagal dan perbaikan otomatis tidak pernah jalan
+            fix_android_v2 || exit 1
             cek_isi_project || exit 1
             resolve_pub_get || exit $?
             resolve_compile_errors || true
@@ -1544,6 +1576,9 @@ jobs:
                 done
               done
             fi
+          else
+            # Mode URL: langkah "Clean stale artifacts" sudah menghapus .dart_tool, jadi pub get wajib di sini
+            flutter pub get || exit 1
           fi
 
           # 4) local.properties
