@@ -57,7 +57,7 @@ jobs:
           echo '${{ github.event.inputs.payload }}' > payload.json
           cat payload.json
 
-          # [bot-workflow] rev=2026-12-16.7 (Flutter dipilih dari Gradle/AGP/Kotlin di ZIP SEBELUM build: Flutter terbaru (maks default) yang syarat minimalnya dipenuhi project, syarat dibaca dari repo resmi Flutter; sebelumnya 2026-12-16.6: Flutter LAMA dan BARU: tangga turun versi Flutter saat kode gagal karena API Flutter berubah (maks 2 kali, berhenti kalau error tidak berkurang), Java 8 untuk AGP < 4, opsi flutter yang tidak dikenal Flutter lama dibuang otomatis; sebelumnya 2026-12-16.5: Flutter terlalu baru untuk Gradle/AGP project: turun ke Flutter stable yang lebih lama (maks 2 kali) sebelum melewati validasi; retry jaringan 2 kali dengan jeda bertambah; sebelumnya 2026-12-16.4: skrip Kotlin plugin disesuaikan dengan AGP di ZIP SEBELUM build (AGP < 9), bukan hanya setelah gagal; retry/timeout Gradle repository dinaikkan; sebelumnya 2026-12-16.3: autofix dari riwayat error: skrip Kotlin plugin 'kotlin { compilerOptions }' dibuat kompatibel dengan AGP < 9, validasi versi Gradle/AGP/Kotlin terhadap Flutter dilewati lewat flag resmi, gangguan jaringan 429/timeout dan SDK gagal pasang diulang sekali; sebelumnya 2026-12-16.2: versi lama DAN baru: Java 8/11/17/21 menurut Gradle/AGP project, Flutter terendah yang cocok untuk project lebih baru dari default, cek ulang lingkungan vs ZIP setelah Flutter final; sebelumnya 2026-12-16.1: alur baca-ZIP-dulu: laporan versi ZIP sebelum build, batas SDK dari pubspec.lock dipakai memilih Flutter, Flutter dinaikkan dengan lock ZIP tetap dipakai sebelum lock dibuang, NDK mengikuti Flutter terpilih tanpa mengubah project; sebelumnya 2026-11-10.3: versi Flutter ikut zaman project: tanggal terbit package di pubspec.lock dipakai sebelum tanggal file ZIP; sebelumnya 2026-11-10.2: autofix compile: setelah pub get dites compile cepat, package penyebab error dicari dari log lalu dicoba versi lain dari pub.dev sampai cocok; sebelumnya 2026-11-10.1: autofix Gradle: minSdk dinaikkan otomatis sesuai pesan manifest merger, ndkVersion dinaikkan/dipasang saat build gagal karena NDK; sebelumnya 2026-11-09.1: resep build: build sukses menulis recipe.json (versi Flutter yang dipakai) dan mengunggahnya sebagai artifact recipe-jobId untuk dicatat bot; sebelumnya 2026-11-07.4: pub get: kandidat terakhir mengganti package git yang konflik ke versi pub.dev; sebelumnya 2026-11-07.3: pub get: langkah C dependency_overrides 3 kandidat (git/host/any) dipilih lewat tes compile cepat, untuk konflik package git seperti better_player; sebelumnya 2026-11-07.2: dependency_overrides any; sebelumnya 2026-11-07.1: jenis jalur wajib eksplisit, tidak ada tebakan; sebelumnya 2026-11-04.4: build cepat: Flutter 1 keputusan tanpa uji satu-satu, build ZIP pakai jalur cepat 2 ABI + Gradle paralel; sebelumnya 2026-11-04.3: KHUSUS APK BIASA: cabang Gradle native/Genetic dihapus total dari workflow ini, Genetic hanya di build-android.yml; alur dispatch/payload/unduh ZIP/artifact apk-jobId mengikuti AMBIL_ALURGH; sebelumnya 2026-11-04.2 jalur dipisah via payload.projectType; 2026-11-04.1 alur Flutter mode ZIP disamakan dengan worker VPS; 2026-11-01.2 samain alur AMBIL_ALURGH: payload url+tag, cek ZIP kosong, run-name=jobId; 2026-10-27.2 tambah Free disk space)
+          # [bot-workflow] rev=2026-12-20.1 (Error KODE/sintaks diperbaiki di kodenya, Flutter TIDAK diturunkan: kurung kurang/salah/berlebih diperbaiki otomatis dan dicek ulang dengan dart format, tangga turun versi Flutter untuk error kode dimatikan (aktif lagi hanya dengan ALLOW_FLUTTER_DOWNGRADE=1); sebelumnya 2026-12-16.7: (Flutter dipilih dari Gradle/AGP/Kotlin di ZIP SEBELUM build: Flutter terbaru (maks default) yang syarat minimalnya dipenuhi project, syarat dibaca dari repo resmi Flutter; sebelumnya 2026-12-16.6: Flutter LAMA dan BARU: tangga turun versi Flutter saat kode gagal karena API Flutter berubah (maks 2 kali, berhenti kalau error tidak berkurang), Java 8 untuk AGP < 4, opsi flutter yang tidak dikenal Flutter lama dibuang otomatis; sebelumnya 2026-12-16.5: Flutter terlalu baru untuk Gradle/AGP project: turun ke Flutter stable yang lebih lama (maks 2 kali) sebelum melewati validasi; retry jaringan 2 kali dengan jeda bertambah; sebelumnya 2026-12-16.4: skrip Kotlin plugin disesuaikan dengan AGP di ZIP SEBELUM build (AGP < 9), bukan hanya setelah gagal; retry/timeout Gradle repository dinaikkan; sebelumnya 2026-12-16.3: autofix dari riwayat error: skrip Kotlin plugin 'kotlin { compilerOptions }' dibuat kompatibel dengan AGP < 9, validasi versi Gradle/AGP/Kotlin terhadap Flutter dilewati lewat flag resmi, gangguan jaringan 429/timeout dan SDK gagal pasang diulang sekali; sebelumnya 2026-12-16.2: versi lama DAN baru: Java 8/11/17/21 menurut Gradle/AGP project, Flutter terendah yang cocok untuk project lebih baru dari default, cek ulang lingkungan vs ZIP setelah Flutter final; sebelumnya 2026-12-16.1: alur baca-ZIP-dulu: laporan versi ZIP sebelum build, batas SDK dari pubspec.lock dipakai memilih Flutter, Flutter dinaikkan dengan lock ZIP tetap dipakai sebelum lock dibuang, NDK mengikuti Flutter terpilih tanpa mengubah project; sebelumnya 2026-11-10.3: versi Flutter ikut zaman project: tanggal terbit package di pubspec.lock dipakai sebelum tanggal file ZIP; sebelumnya 2026-11-10.2: autofix compile: setelah pub get dites compile cepat, package penyebab error dicari dari log lalu dicoba versi lain dari pub.dev sampai cocok; sebelumnya 2026-11-10.1: autofix Gradle: minSdk dinaikkan otomatis sesuai pesan manifest merger, ndkVersion dinaikkan/dipasang saat build gagal karena NDK; sebelumnya 2026-11-09.1: resep build: build sukses menulis recipe.json (versi Flutter yang dipakai) dan mengunggahnya sebagai artifact recipe-jobId untuk dicatat bot; sebelumnya 2026-11-07.4: pub get: kandidat terakhir mengganti package git yang konflik ke versi pub.dev; sebelumnya 2026-11-07.3: pub get: langkah C dependency_overrides 3 kandidat (git/host/any) dipilih lewat tes compile cepat, untuk konflik package git seperti better_player; sebelumnya 2026-11-07.2: dependency_overrides any; sebelumnya 2026-11-07.1: jenis jalur wajib eksplisit, tidak ada tebakan; sebelumnya 2026-11-04.4: build cepat: Flutter 1 keputusan tanpa uji satu-satu, build ZIP pakai jalur cepat 2 ABI + Gradle paralel; sebelumnya 2026-11-04.3: KHUSUS APK BIASA: cabang Gradle native/Genetic dihapus total dari workflow ini, Genetic hanya di build-android.yml; alur dispatch/payload/unduh ZIP/artifact apk-jobId mengikuti AMBIL_ALURGH; sebelumnya 2026-11-04.2 jalur dipisah via payload.projectType; 2026-11-04.1 alur Flutter mode ZIP disamakan dengan worker VPS; 2026-11-01.2 samain alur AMBIL_ALURGH: payload url+tag, cek ZIP kosong, run-name=jobId; 2026-10-27.2 tambah Free disk space)
           # Tipe build: payload.buildType dulu (dikirim bot), cadangan input build_type, default release
           BUILD_TYPE=$(jq -r '.buildType // empty' payload.json)
           [ -z "$BUILD_TYPE" ] && BUILD_TYPE="${{ github.event.inputs.build_type }}"
@@ -1629,6 +1629,126 @@ jobs:
           NODE_V2
           }
 
+          # Skrip auto-fix sintaks Dart (kurung kurang/salah/berlebih): memperbaiki KODE-nya, tidak mengubah versi apa pun
+          cat > /tmp/syntaxfix.js <<'SYNTAXFIX_JS'
+          'use strict';
+          // Auto-fix sintaks Dart yang pasti (kurung kurang/salah/berlebih, class kurang penutup), TANPA menurunkan versi apa pun.
+          // Tiap masalah dicoba 3 kandidat (sisip / ganti / buang) lalu dipilih yang membuat file terbaca paling jauh tanpa masalah.
+          // Pakai: node syntaxfix.js <folder lib> <folder backup>   Exit 0 = ada file diubah, 3 = tidak ada yang bisa diperbaiki.
+          const fs = require('fs');
+          const path = require('path');
+          const root = path.resolve(process.argv[2] || 'lib');
+          const bakDir = path.resolve(process.argv[3] || '/tmp/syntaxfix-bak');
+          const PAIR = { '(': ')', '[': ']', '{': '}' };
+          const CLOSERS = ')]}';
+          const TOP_RE = /^(?:(?:abstract|final|sealed|base|interface|mixin)\s+)*(?:class|mixin|extension|enum|typedef)\s|^(?:import|export|part)\s+['"]/;
+
+          // Cari masalah pertama. null = seimbang. Selain itu {pos, kind, ch?, need?}
+          function scan(t) {
+            const st = [];
+            const n = t.length;
+            let i = 0;
+            function skipInterp() { // posisi i tepat setelah "${"
+              let d = 1;
+              for (; i < n; i++) {
+                const c = t[i];
+                if (c === '{') d++;
+                else if (c === '}') { d--; if (d === 0) { i++; return; } }
+                else if (c === '"' || c === "'") { i++; skipString(c, false, false); i--; }
+              }
+            }
+            function skipString(q, raw, triple) { // i tepat setelah pembuka
+              for (; i < n; i++) {
+                const c = t[i];
+                if (!raw && c === '\\') { i++; continue; }
+                if (triple ? t.startsWith(q + q + q, i) : c === q) { i += triple ? 3 : 1; return; }
+                if (!triple && c === '\n') return;
+                if (!raw && c === '$' && t[i + 1] === '{') { i += 2; skipInterp(); i--; }
+              }
+            }
+            while (i < n) {
+              const c = t[i];
+              if (c === '/' && t[i + 1] === '/') { while (i < n && t[i] !== '\n') i++; continue; }
+              if (c === '/' && t[i + 1] === '*') { let d = 1; i += 2; while (i < n && d) { if (t.startsWith('/*', i)) { d++; i += 2; } else if (t.startsWith('*/', i)) { d--; i += 2; } else i++; } continue; }
+              const raw = c === 'r' && (t[i + 1] === '"' || t[i + 1] === "'") && !/[\w$]/.test(t[i - 1] || ' ');
+              if (c === '"' || c === "'" || raw) {
+                const q = raw ? t[i + 1] : c; i += raw ? 2 : 1;
+                const triple = t.startsWith(q + q, i); if (triple) i += 2;
+                skipString(q, raw, triple); continue;
+              }
+              if ((i === 0 || t[i - 1] === '\n') && st.length && TOP_RE.test(t.slice(i, i + 80))) return { pos: i, kind: 'toplevel' };
+              if (PAIR[c]) { st.push({ ch: c, pos: i }); i++; continue; }
+              if (CLOSERS.includes(c)) {
+                const top = st[st.length - 1];
+                if (!top) return { pos: i, kind: 'stray', ch: c };
+                if (PAIR[top.ch] !== c) return { pos: i, kind: 'mismatch', need: PAIR[top.ch], ch: c };
+                st.pop();
+              }
+              i++;
+            }
+            if (st.length) return { pos: n, kind: 'eof', need: st.map((s) => PAIR[s.ch]).reverse().join('') };
+            return null;
+          }
+
+          const score = (t) => { const r = scan(t); return r ? r.pos : Infinity; };
+
+          function fixText(t) {
+            const notes = [];
+            for (let k = 0; k < 30; k++) {
+              const r = scan(t);
+              if (!r) return { text: t, notes, ok: true };
+              const lineNo = t.slice(0, r.pos).split('\n').length;
+              const head = t.slice(0, r.pos), tail = t.slice(r.pos);
+              let cands = [];
+              if (r.kind === 'mismatch') {
+                cands = [
+                  { text: head.replace(/[ \t]*$/, '') + r.need + '\n' + tail, note: 'tambah "' + r.need + '" yang hilang sebelum "' + r.ch + '"' },
+                  { text: head + r.need + tail.slice(1), note: 'ganti "' + r.ch + '" yang salah menjadi "' + r.need + '"' },
+                  { text: head + tail.slice(1), note: 'buang penutup berlebih "' + r.ch + '"' },
+                ];
+              } else if (r.kind === 'stray') {
+                let end = r.pos + 1;
+                while (t[end] === ')' || t[end] === ']') end++;
+                if (t[end] === ';' || t[end] === ',') end++;
+                cands = [{ text: head + t.slice(end), note: 'buang penutup berlebih "' + r.ch + '"' }];
+              } else if (r.kind === 'toplevel') {
+                const s = scan(head);
+                if (!s || s.kind !== 'eof') return { text: t, notes, ok: false };
+                cands = [{ text: head.replace(/[ \t\n]*$/, '\n') + s.need.split('').join('\n') + '\n\n' + tail, note: 'tambah penutup "' + s.need + '" sebelum deklarasi berikutnya' }];
+              } else if (r.kind === 'eof') {
+                cands = [{ text: t.replace(/\s*$/, '\n') + r.need.split('').join('\n') + '\n', note: 'tambah penutup "' + r.need + '" di akhir file' }];
+              }
+              let best = null, bestScore = -1;
+              for (const c of cands) { const s = score(c.text); if (s > bestScore) { best = c; bestScore = s; } }
+              if (!best || bestScore <= r.pos) return { text: t, notes, ok: false }; // tidak ada kandidat yang membuat kemajuan
+              t = best.text; notes.push('baris ' + lineNo + ': ' + best.note);
+            }
+            return { text: t, notes, ok: !scan(t) };
+          }
+
+          const files = [];
+          (function walk(d) {
+            let ents = []; try { ents = fs.readdirSync(d, { withFileTypes: true }); } catch (_) { return; }
+            for (const e of ents) { const p = path.join(d, e.name); if (e.isDirectory()) walk(p); else if (e.name.endsWith('.dart')) files.push(p); }
+          })(root);
+
+          let changed = 0;
+          for (const f of files) {
+            const orig = fs.readFileSync(f, 'utf8');
+            if (!scan(orig)) continue;
+            const res = fixText(orig);
+            const rel = path.relative(path.dirname(root), f);
+            if (!res.ok || res.text === orig) { console.log('::warning::syntaxfix: ' + rel + ' belum bisa diperbaiki otomatis'); continue; }
+            const bak = path.join(bakDir, rel);
+            fs.mkdirSync(path.dirname(bak), { recursive: true });
+            fs.writeFileSync(bak, orig);
+            fs.writeFileSync(f, res.text);
+            changed++;
+            for (const x of res.notes) console.log('AUTOFIX: sintaks ' + rel + ' ' + x);
+          }
+          process.exit(changed ? 0 : 3);
+          SYNTAXFIX_JS
+
           # Cek isi project SEBELUM coba-coba versi: aset di pubspec dan sintaks folder lib
           cek_isi_project() {
             echo "[cek-isi] ===== cek pubspec (aset/font) dan folder lib ====="
@@ -1654,8 +1774,18 @@ jobs:
           NODE_ASET
             # dart format hanya mem-parsing: gagal kalau sintaks rusak (kurung kurang, class di dalam class)
             if [ -d lib ] && ! dart format --output=none lib > syntax.log 2>&1; then
-              echo "::error::Sintaks Dart di folder lib rusak. Ini kode project, bukan versi."
-              head -n 40 syntax.log; BAD=1
+              echo "⚠️ Sintaks Dart di folder lib rusak. Ini kode project, bukan versi: kode diperbaiki, versi TIDAK diubah."
+              head -n 20 syntax.log
+              cp syntax.log syntax_before_fix.log
+              rm -rf /tmp/syntaxfix-bak
+              if node /tmp/syntaxfix.js lib /tmp/syntaxfix-bak 2>&1 | tee -a autofix.log && dart format --output=none lib > syntax.log 2>&1; then
+                echo "AUTOFIX: sintaks Dart diperbaiki otomatis dan lolos pemeriksaan (versi tidak diubah)" | tee -a autofix.log
+              else
+                # Perbaikan tidak lolos parser Dart: kembalikan file asli supaya laporan error menunjuk kode aslinya
+                if [ -d /tmp/syntaxfix-bak/lib ]; then cp -a /tmp/syntaxfix-bak/lib/. lib/; fi
+                echo "::error::Sintaks Dart di folder lib rusak dan belum bisa diperbaiki otomatis. Perbaiki kodenya (bukan versi Flutter):"
+                head -n 40 syntax_before_fix.log; BAD=1
+              fi
             fi
             [ "$BAD" -eq 0 ] && echo "[cek-isi] aman" || return 1
           }
@@ -1923,7 +2053,7 @@ jobs:
           fi
           # Versi Flutter hasil tebakan (.metadata) membuat kode Dart gagal dikompilasi: coba SEKALI dengan versi cadangan (default bot).
           # Dilewati kalau errornya file yang hilang di ZIP (tidak akan tertolong ganti versi).
-          if [ "$RC" -ne 0 ] && [ "$MODE" != "url" ] && [ -n "${ALT_FLUTTER:-}" ] \
+          if [ "${ALLOW_FLUTTER_DOWNGRADE:-0}" = "1" ] && [ "$RC" -ne 0 ] && [ "$MODE" != "url" ] && [ -n "${ALT_FLUTTER:-}" ] \
              && ! grep -q "Error when reading" build.log \
              && grep -qE "\.dart:[0-9]+:[0-9]+: Error:" build.log; then
             echo "↩️ Kode Dart gagal dikompilasi dengan Flutter hasil tebakan, coba sekali dengan Flutter $ALT_FLUTTER"
@@ -1945,7 +2075,7 @@ jobs:
           #     Turun 3 minor per langkah (patch terbaru tiap minor), Dart tetap memenuhi batas ZIP, maksimal 2 langkah.
           #     Berhenti kalau jumlah error tidak berkurang. Error struktur (kurung kurang dll) dan file hilang tidak ditolong ganti versi.
           DRIFT_RE="isn't defined for the (class|type)|The (getter|method|operator|setter) '[^']+' isn't defined|No named parameter with the name|Too (many|few) positional arguments|can't be assigned to the (parameter|variable) type|hashValues|hashList|is missing implementations"
-          if [ "$RC" -ne 0 ] && [ "$MODE" != "url" ] \
+          if [ "${ALLOW_FLUTTER_DOWNGRADE:-0}" = "1" ] && [ "$RC" -ne 0 ] && [ "$MODE" != "url" ] \
              && grep -qE "\.dart:[0-9]+:[0-9]+: Error:" build.log \
              && grep -qE "$DRIFT_RE" build.log \
              && ! grep -qE "Error when reading|Classes can't be declared inside other classes|Expected ';' after this|Can't find '\}' to match" build.log; then
