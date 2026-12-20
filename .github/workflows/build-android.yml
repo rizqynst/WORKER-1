@@ -49,26 +49,51 @@ jobs:
         run: |
           set +e
           OK=0
+          # File hasil unduhan harus benar-benar ZIP utuh (bukan halaman error / file terpotong); kalau bukan, coba sumber berikutnya.
+          chk_zip() {
+            [ -s project.zip ] || return 1
+            if python3 -c "import zipfile,sys; sys.exit(0 if zipfile.is_zipfile('project.zip') else 1)"; then return 0; fi
+            echo "Unduhan bukan ZIP valid (ukuran $(stat -c%s project.zip) byte, jenis: $(file -b project.zip | cut -c1-60)), coba sumber lain..."
+            rm -f project.zip
+            return 1
+          }
           # 1) URL API asset + token (jalan untuk repo private maupun public)
           if [ -n "$ASSET_URL" ] && echo "$ASSET_URL" | grep -q 'api.github.com'; then
-            curl -fsSL --retry 3 --retry-delay 5 -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/octet-stream" "$ASSET_URL" -o project.zip && [ -s project.zip ] && OK=1
+            curl -fsSL --retry 3 --retry-delay 5 -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/octet-stream" "$ASSET_URL" -o project.zip && chk_zip && OK=1
           fi
           # 2) Cari asset lewat tag release + token
           if [ "$OK" -ne 1 ] && [ -n "$TAG" ]; then
             echo "Cari asset lewat tag $TAG ..."
             ASSET_ID=$(curl -fsSL --retry 3 --retry-delay 3 -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/${REPO}/releases/tags/${TAG}" | jq -r '.assets[0].id // empty')
             if [ -n "$ASSET_ID" ]; then
-              curl -fsSL --retry 3 --retry-delay 5 -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/octet-stream" "https://api.github.com/repos/${REPO}/releases/assets/${ASSET_ID}" -o project.zip && [ -s project.zip ] && OK=1
+              curl -fsSL --retry 3 --retry-delay 5 -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/octet-stream" "https://api.github.com/repos/${REPO}/releases/assets/${ASSET_ID}" -o project.zip && chk_zip && OK=1
             fi
           fi
           # 3) Cadangan: link publik (tanpa token)
           if [ "$OK" -ne 1 ] && [ -n "$PUBLIC_URL" ]; then
             echo "Unduh via API gagal, coba link publik"
-            curl -fsSL --retry 3 --retry-delay 5 "$PUBLIC_URL" -o project.zip && [ -s project.zip ] && OK=1
+            curl -fsSL --retry 3 --retry-delay 5 "$PUBLIC_URL" -o project.zip && chk_zip && OK=1
           fi
           if [ "$OK" -ne 1 ]; then echo "Gagal mengunduh project ZIP (url=$PUBLIC_URL, tag=$TAG)"; exit 1; fi
           set -e
-          mkdir -p src && unzip -q project.zip -d src
+          ls -lh project.zip
+          mkdir -p src
+          # Ekstrak: unzip dulu; kalau gagal / hasil kosong coba 7z, lalu Python. Tidak langsung berhenti dengan kode 9.
+          unzip -o -q project.zip -d src || echo "unzip gagal (kode $?), coba cara lain..."
+          if [ -z "$(find src -type f | head -n 1)" ]; then
+            echo "unzip tidak menghasilkan file, coba 7z..."
+            (command -v 7z >/dev/null 2>&1 || sudo apt-get install -y -qq p7zip-full >/dev/null 2>&1) || true
+            7z x -y -osrc project.zip >/dev/null 2>&1 || true
+          fi
+          if [ -z "$(find src -type f | head -n 1)" ]; then
+            echo "7z tidak menghasilkan file, coba Python zipfile..."
+            python3 -c "import zipfile; zipfile.ZipFile('project.zip').extractall('src')" >/dev/null 2>&1 || true
+          fi
+          if [ -z "$(find src -type f | head -n 1)" ]; then
+            echo "::error::File project.zip tidak bisa dibuka sebagai ZIP (ukuran $(stat -c%s project.zip) byte, jenis: $(file -b project.zip | cut -c1-80)). Kirim ulang ZIP-nya; kalau masih sama, pastikan ZIP tidak rusak / tidak terpotong."
+            echo "Awal file (hex):"; head -c 32 project.zip | od -An -tx1
+            exit 1
+          fi
           # ZIP di dalam ZIP: sama seperti worker VPS, SEMUA zip di dalam dibuka dulu (maksimal 3 putaran).
           for ROUND in 1 2 3; do
             NESTED=$(find src -type f -iname '*.zip')
